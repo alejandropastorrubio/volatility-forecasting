@@ -1,12 +1,73 @@
 # Roadmap
 
-- [ ] Data source: compare free sources of intraday or daily high-low-open-close prices for liquid assets. Check each licence on the provider's own pages and write the comparison in the README. Pick one that allows publishing results, and ideally the data. Commit a download script, not data the licence forbids sharing.
-- [ ] Project skeleton: `uv` project, tests, CI on GitHub Actions.
-- [ ] Realized measures: realized variance from intraday returns where available, range-based estimators from daily data, with tests.
-- [ ] Baselines: HAR-RV, GARCH(1,1) and EWMA, fitted walk-forward, with leakage tests.
-- [ ] Evaluation harness: QLIKE, MSE, Diebold-Mariano and model confidence set, one command that writes a results table.
-- [ ] Small transformer in PyTorch, plus an LSTM and a linear model on the same inputs.
-- [ ] Results across horizons (1, 5 and 22 days), assets and periods. Seeds and confidence intervals.
-- [ ] Ablations: what the transformer gains from each input.
-- [ ] Write-up with figures: question, data, method, results and limits.
-- [ ] Needs Alejandro: choose a licence. Until then nobody may reuse the code.
+Each item says what it needs first, which files it changes and when it is done. Items with nothing left under "Needs" can be built at the same time. Put tests for a new module in a new test file. `docs/workers.md` explains how the work is shared.
+
+## Agreed interfaces
+
+- **Prices:** a pandas DataFrame per asset, indexed by date in ascending order, with columns `open`, `high`, `low` and `close`.
+- **Variance:** a pandas Series of daily variance, not annualised, on the same index.
+- **Forecaster:** `fit(history) -> None` and `predict(history, horizon) -> float`, the mean daily variance over the next `horizon` days. `history` ends at time t and nothing later is ever passed in.
+- **Forecast table:** columns `asset`, `date`, `horizon`, `model`, `forecast` and `realised`.
+
+Until V2 is done, everything is built and tested on the simulated prices from V3. Results on simulated prices test the code. They say nothing about markets and never go in the README as findings.
+
+## Foundations
+
+- [ ] **V1. Project skeleton.** `uv` project, package `volforecast`, tests, CI on GitHub Actions, and the interfaces above as typed code.
+  Needs: nothing. Files: `pyproject.toml`, `src/volforecast/types.py`, `.github/workflows/test.yml`.
+  Done when: the tests run from a fresh clone with one command.
+- [ ] **V2. Data source.** Compare free sources of intraday or daily open, high, low and close prices for liquid assets. Check each licence on the provider's own pages. Pick one that allows publishing results, and ideally the data.
+  Needs: nothing. Files: `docs/data-sources.md`.
+  Done when: the comparison cites each licence page with the date it was read, and names one choice and the reason.
+- [ ] **V3. Simulated prices.** A generator with known true variance, calm and turbulent periods and a fixed seed.
+  Needs: V1. Files: `src/volforecast/simulate.py`.
+  Done when: sample variance matches the true variance within a stated tolerance.
+- [ ] **V4. Download script.** Fetch the chosen data and turn it into the price interface.
+  Needs: V1 and V2. Files: `src/volforecast/download.py`.
+  Done when: it runs from a fresh clone, reports gaps and bad rows, and commits no data the licence forbids sharing.
+
+## Measures and evaluation
+
+- [ ] **V5. Range-based variance.** Parkinson, Garman-Klass and Rogers-Satchell from daily prices.
+  Needs: V3. Files: `src/volforecast/ranges.py`.
+  Done when: each matches a hand-worked example and is close to the true variance on simulated prices.
+- [ ] **V6. Realised variance.** From intraday returns, if the chosen source has them.
+  Needs: V2 and V3. Files: `src/volforecast/realised.py`.
+  Done when: it is tested on simulated intraday prices, or marked as not applicable with the reason.
+- [ ] **V7. Walk-forward splits.** Rolling and expanding windows, fixed before any result is seen.
+  Needs: V1. Files: `src/volforecast/splits.py`.
+  Done when: a test with a deliberately leaky forecaster fails for the right reason.
+- [ ] **V8. Losses and Diebold-Mariano test.** QLIKE, MSE and the test for horizons longer than one day.
+  Needs: V1. Files: `src/volforecast/losses.py`, `src/volforecast/dm.py`.
+  Done when: the test rejects about 5% of the time at the 5% level when two models are equally good, in a simulation.
+- [ ] **V9. Model confidence set.**
+  Needs: V1. Files: `src/volforecast/mcs.py`.
+  Done when: in a simulation it keeps the best model about as often as its stated level.
+
+## Models
+
+- [ ] **V10. EWMA and HAR-RV.**
+  Needs: V3. Files: `src/volforecast/models/ewma.py`, `src/volforecast/models/har.py`.
+  Done when: both follow the forecaster interface and HAR recovers known coefficients from simulated data.
+- [ ] **V11. GARCH(1,1).**
+  Needs: V3. Files: `src/volforecast/models/garch.py`.
+  Done when: it recovers known parameters from simulated data within a stated tolerance.
+- [ ] **V12. Neural baselines.** A linear model and an LSTM on the same inputs as the transformer.
+  Needs: V3. Files: `src/volforecast/models/neural.py`.
+  Done when: both train on a CPU in minutes and give the same result twice with the same seed.
+- [ ] **V13. Small transformer** in PyTorch.
+  Needs: V12, for the shared inputs and training loop. Files: `src/volforecast/models/transformer.py`.
+  Done when: it trains on a CPU within one session, with its size and training time recorded.
+
+## Results
+
+- [ ] **V14. Evaluation command.** One command that writes the results table from any set of models.
+  Needs: V7, V8, V9 and V10. Files: `src/volforecast/evaluate.py`.
+  Done when: it runs end to end on simulated prices and labels the table as simulated.
+- [ ] **V15. Results** across horizons (1, 5 and 22 days), assets and periods, with seeds and confidence intervals.
+  Needs: V4, V5, V11, V13 and V14. Files: `results/`.
+- [ ] **V16. Ablations.** What the transformer gains from each input.
+  Needs: V15. Files: `results/ablations.md`.
+- [ ] **V17. Write-up** with figures: question, data, method, results and limits.
+  Needs: V16. Files: `docs/write-up.md`.
+- [ ] **V18. Licence.** Needs Alejandro: choose one. Until then nobody may reuse the code.
