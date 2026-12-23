@@ -12,6 +12,7 @@ from volforecast.dm_simulation import (
     rejection_rate,
     textbook_rejection_rate,
 )
+from volforecast.losses import qlike, squared_error
 from volforecast.types import HORIZONS
 
 SAMPLES = 2000
@@ -108,6 +109,17 @@ def test_identical_models_are_not_different(rng):
     for other in (loss, loss * (1 + 1e-15)):
         result = diebold_mariano(loss, other, 1)
         assert (result.statistic, result.p_value) == (0.0, 1.0)
+
+
+@pytest.mark.parametrize(("loss", "ratio"), [(qlike, 9.0), (squared_error, 1.0)])
+def test_rounding_on_a_day_with_a_loss_near_zero_is_not_a_difference(loss, ratio):
+    # On day 7 both losses are zero but for rounding: log(exp(-9)) + 9 and (x - x)^2.
+    forecast = np.full(200, np.exp(-9.0))
+    realised = np.full(200, 2 * np.exp(-9.0))
+    realised[7] = ratio * forecast[7]
+    first, second = loss(realised, forecast), loss(realised, forecast * (1 + 1e-15))
+    assert first[7] != second[7]
+    assert diebold_mariano(first, second, 1).p_value == 1
 
 
 def test_one_huge_shared_loss_does_not_hide_the_other_days(rng):
