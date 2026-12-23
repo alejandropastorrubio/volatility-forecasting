@@ -2,6 +2,35 @@
 
 Newest first. One entry per run of the daily agent.
 
+## 2026-12-23: data source and download script, waiting for Alejandro
+
+Second pull request of the same run. Both pieces were built by worker 2 and checked by worker 1. They are apart from the rest because part of the licence chain could not be verified. If this text is on `main`, Alejandro has accepted the source.
+
+**What changed.**
+
+- **V2, data source.** `docs/data-sources.md` compares thirteen sources and chooses one-minute BTC/USD prices from Bitstamp, published on GitHub. It is the only source found that is open, has intraday prices and can be reached from the project's environment. A day is midnight to midnight UTC.
+- **V4, download script.** `uv run python -m volforecast.download` fetches 150 MB from a fixed commit, checks the SHA-256, reports gaps, bad rows and stops in trading, and builds the price table. No price is committed.
+
+**Results with numbers.** All from the command above, or from the ones in `docs/data-sources.md`.
+
+- The files hold 7,877,020 minutes, without gaps, repeated minutes or contradictory prices.
+- The main sample has 3,643 complete days, from 1 January 2017 to 22 December 2026. Before 2017 at least 24% of the minutes of each year have no trade.
+- The longest stop in trading since 2017 is 287 minutes, on 25 April 2020.
+
+**Worth knowing next time.**
+
+- The publisher's list of outages is unreliable: it includes windows of 13 and 30 days in which trading went on. The script finds stops from runs of zero volume.
+- The sampling step matters. On this data, 1-minute returns give a mean realised variance 9% above 5-minute returns, and 30-minute returns one 10% below. The step was fixed at 5 minutes before any model saw these prices.
+- For Bitcoin, horizons of 1, 5 and 22 are calendar days, so 5 days is not a full week.
+- `curl` reaches GitHub and PyPI from this environment, and no price provider that was tried.
+
+**Not verified.** Bitstamp's own terms and the Kaggle page of the older half of the data could not be opened. Most of the other licence pages were only seen as search excerpts. The document marks which.
+
+**Needs Alejandro.**
+
+1. Accept this source for results, or not. Its licence file says CC BY-SA 4.0 up to 7 January 2025 and CC BY 4.0 after that. Whether its authors could grant that is the open point. Reading [Bitstamp's terms](https://www.bitstamp.net/terms-of-use/) and the licence field of the [Kaggle page](https://www.kaggle.com/datasets/mczielinski/bitcoin-historical-data) in a browser would close it. Merging this pull request, or a file in `docs/decisions/`, is enough of an answer.
+2. One asset cannot answer the research question. The best candidate for several is VOLARE: shares, currencies and futures with daily prices and realised variance. It needs `volare.unime.it` allowed in the network settings, and its terms have to be read first. The document names two fallbacks.
+
 ## 2026-12-23: foundations, tests, models and the evaluation command
 
 First run of the daily agent, with eight workers. No model has seen a market price yet. Everything below was measured on simulated prices or in simulations, so it tests the code and says nothing about markets.
