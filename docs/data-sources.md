@@ -1,0 +1,133 @@
+# Data sources
+
+**Choice:** one-minute BTC/USD prices from the Bitstamp exchange, published on GitHub as [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data). It is the only source found that has intraday prices, covers more than ten years, comes with a licence that allows publishing results and data, and can be downloaded from the environment where this project runs.
+
+It is one asset, and the research question needs several. The best source with several assets is VOLARE, but its host is blocked here and its terms have not been read. That needs a decision from Alejandro, described below.
+
+All pages were read on 23 December 2026.
+
+## What the download script builds
+
+**Now (V4).** Download the two Bitstamp files at a fixed commit, check them against a recorded SHA-256, and build daily open, high, low and close. Realised variance (V6) comes from the same minutes. The repository gets the script and no prices.
+
+**Once `volare.unime.it` is allowed and its terms are read.** Add daily prices and realised variance for US equities, currency pairs and futures. If the terms rule it out, the next candidates are LSE Data and then Binance.
+
+Until then, a result on this data is a result about Bitcoin on one exchange, and must be written up that way.
+
+## Licence of the chosen source
+
+There are two separate questions.
+
+**What the repository says.** Its [DATA_LICENSE](https://github.com/ff137/bitstamp-btcusd-minute-data/blob/main/DATA_LICENSE) was read in full:
+
+- Prices up to 7 January 2025 come from the Kaggle dataset [Bitcoin Historical Data](https://www.kaggle.com/datasets/mczielinski/bitcoin-historical-data) and are CC BY-SA 4.0. Required attribution: "Zielak (mczielinski), Bitcoin Historical Data, Kaggle".
+- Prices after that were collected from the public Bitstamp API and are CC BY 4.0. Suggested attribution: "Bitstamp BTC/USD minute data, github.com/ff137/bitstamp-btcusd-minute-data".
+- Both joined together are CC BY-SA 4.0.
+
+**Whether its authors could grant that licence.** Not verified. Both parts come from Bitstamp's API, and neither author is Bitstamp. Bitstamp's terms of use could not be opened, and neither could the Kaggle page. A search excerpt of Bitstamp's [API page](https://www.bitstamp.net/api/) says it allows its exchange data to be redistributed, and asks companies that use it commercially to sign a data licence agreement. That is encouraging but it is not the terms.
+
+So the project commits the download script, attributes both authors wherever results appear, and commits no prices. If a daily price or variance series were ever committed, it would have to be CC BY-SA 4.0. Keep that in mind when choosing the licence of the code (V18).
+
+## What the data looks like
+
+- **Period:** 1 January 2012 to 23 December 2026 at the commit below, with one row for every minute.
+- **Checks passed:** no missing values, no gaps in the timestamps, no row where high or low contradicts open or close.
+- **Quiet minutes:** the publisher fills minutes without trades, or with the exchange down, with a flat price and zero volume. They are 95% of 2012, 39% of 2013, 24% to 33% of each year from 2014 to 2016, 8% of 2017 and under 4% of every year since. Realised variance before 2017 rests on far fewer real prices.
+- **Outages:** the publisher lists known ones in `data/provenance/btcusd_bitstamp_1min.csv`. The longest is 108 hours from 5 January 2015.
+- **Calm and turbulent periods:** both are there. From 2017 on, the median daily volatility of a year, annualised, goes from 35% in 2023 to 86% in 2017.
+
+Suggestion for V4 and V7: start the main sample on 1 January 2017, and fix that date before any model is evaluated. That leaves 3,643 complete days.
+
+These numbers come from the commands below, run from the root of this repository. They use 5-minute returns inside each day and 365 days a year.
+
+```bash
+base=https://raw.githubusercontent.com/ff137/bitstamp-btcusd-minute-data/5c8865a1954bcf3cbf0df64189fae1b21525aefc/data
+mkdir -p data/raw
+curl -fsS -o data/raw/history.csv.gz $base/historical/btcusd_bitstamp_1min_2012-2025.csv.gz
+curl -fsS -o data/raw/updates.csv $base/updates/btcusd_bitstamp_1min_latest.csv
+uv run python - <<'EOF'
+import numpy as np
+import pandas as pd
+
+files = ["data/raw/history.csv.gz", "data/raw/updates.csv"]
+bars = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+bars.index = pd.to_datetime(bars["timestamp"], unit="s")
+body = bars[["open", "close"]]
+wrong = (bars["high"] < body.max(axis=1)) | (bars["low"] > body.min(axis=1))
+print(bars.index[0], bars.index[-1], "missing values:", bars.isna().sum().sum())
+print("steps other than 60 s:", (bars["timestamp"].diff().iloc[1:] != 60).sum())
+print("rows with contradictory prices:", wrong.sum())
+
+day = bars.index.normalize()
+opens = bars["open"].groupby(day).transform("first")
+close = bars["close"].resample("5min").last()
+start = close.shift().where(close.index != close.index.normalize(), opens.reindex(close.index))
+start.iloc[0] = opens.iloc[0]
+variance = (np.log(close / start) ** 2).groupby(close.index.normalize()).sum()
+volatility = 100 * np.sqrt(365 * variance)
+complete = bars.groupby(day).size() == 1440
+print("complete days from 2017:", complete["2017":].sum())
+daily = bars["close"].groupby(day).last().to_frame("close").assign(open=bars["open"].groupby(day).first())
+gap = np.log(daily["open"] / daily["close"].shift()) ** 2
+print("overnight share of variance from 2017, %:", 100 * gap["2017":].sum() / (gap + variance)["2017":].sum())
+by_year = pd.DataFrame({
+    "quiet minutes, %": 100 * (bars["volume"] == 0).groupby(bars.index.year).mean(),
+    "median volatility, %": volatility.groupby(volatility.index.year).median(),
+})
+print(by_year.round(1))
+EOF
+```
+
+## What a day is
+
+Bitcoin trades all day, every day. A day here runs from midnight to midnight UTC. Its open is the first price of the day and its close the last.
+
+This fits the project rule that variance covers open to close: with no closing hours, almost nothing happens between one close and the next open. From 2017 that move is 0.02% of the total variance, by the commands above. Three things do not carry over to equities:
+
+- **The overnight move.** A share jumps between the close and the next open, and open-to-close variance leaves that out. For Bitcoin there is nothing to leave out.
+- **The calendar.** The horizons of 1, 5 and 22 days are a day, a week and a month of stock trading. For Bitcoin they are 1, 5 and 22 calendar days, so 5 days is not a full week.
+- **The shape of the day.** Bitcoin has no opening or closing auction, and it trades at weekends, when activity may differ.
+
+A model that wins on Bitcoin may lose on equities. One asset cannot settle that.
+
+## Comparison
+
+How each page was read matters, because most providers are blocked from this environment:
+
+- **Opened:** the page itself was read.
+- **Excerpt:** the page is blocked. Only what a search engine showed of it was read, so it may be incomplete or out of date.
+
+| Source | Data | Licence or terms | Read | What it says |
+| --- | --- | --- | --- | --- |
+| Bitstamp, by ff137 | BTC/USD, 1 minute, from 2012 | [DATA_LICENSE](https://github.com/ff137/bitstamp-btcusd-minute-data/blob/main/DATA_LICENSE) | Opened | CC BY-SA 4.0 and CC BY 4.0. Results and data may be published with attribution. |
+| VOLARE | 40 US equities from 2015, 5 currency pairs and 5 futures from 2009: daily open, high, low, close and realised variance | [volare.unime.it](https://volare.unime.it/), [paper](https://arxiv.org/abs/2602.19732) | Excerpt, terms not found | Coverage and columns come from excerpts of papers that use it. They say it has its own terms of use, and that the raw ticks, from Kibot, cannot be shared. |
+| LSE Data (London Strategic Edge, not the London Stock Exchange) | US shares, currencies and crypto, 1 minute, last ten years on the free plan, with a key | [README, "Licence"](https://github.com/londonstrategicedge/lse-data#licence), [full terms](https://londonstrategicedge.com/terms) | README opened, full terms not read | Own research and model training allowed, also commercial. Data may not be redistributed. The README does not mention publishing results. |
+| Binance | Crypto pairs, from 1 second | [Dataset terms 1.1](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md), [FAQ](https://github.com/binance/binance-public-data/blob/master/FAQ.md) | Opened | CC BY-NC-SA 4.0. Non-commercial charts and aggregate statistics may be published. Hosting the files for others may not. |
+| Kraken | Crypto pairs, 1 minute, from the start of each market | [API guide](https://docs-legacy.kraken.com/api/docs/guides/global-intro/), [terms](https://www.kraken.com/legal/global-terms) | Excerpt | Commercial use of market data needs permission. The general terms forbid distributing its content. |
+| Coinbase | Crypto pairs, intraday | [Market data terms](https://www.coinbase.com/legal/market_data) | Excerpt | Neither the data nor research derived from it may leave the organisation without consent. Rules it out. |
+| Dukascopy | Currencies, metals and indices, from ticks | [Terms of use](https://www.dukascopy.com/swiss/english/legal-pages/terms-of-use/) | Excerpt | Own non-commercial use only. No terms specific to the historical files were found. |
+| HistData | Currencies, 1 minute | [FAQ](https://www.histdata.com/f-a-q/) | Excerpt | No licence found, only that the data is free and has no warranty. |
+| Stooq | Shares, indices, currencies, daily | [Terms](https://stooq.com/terms.html), [free data page](https://stooq.com/db/h/) | Excerpt | No redistribution without consent. Free files stop on 1 January 2027. |
+| Alpha Vantage | US shares, intraday on a paid plan | [Terms](https://www.alphavantage.co/terms_of_service/), [API](https://www.alphavantage.co/documentation/) | Excerpt | Personal, non-commercial use. |
+| Yahoo Finance | Shares and indices, daily | [Help page](https://help.yahoo.com/kb/SLN2311.html) | Excerpt | Downloading needs a paid plan. Its rules on redistribution were not found. |
+| Deutsche Börse on AWS | Xetra and Eurex, 1 minute | [AWS registry](https://registry.opendata.aws/deutsche-boerse-pds/) | Excerpt, licence not found | No longer maintained. |
+| Federal Reserve H.10, on FRED | Exchange rates, one value a day | [EUR/USD series](https://fred.stlouisfed.org/series/DEXUSEU) | Excerpt | Public domain, citation requested. No high, low or intraday prices, so no good variance measure. |
+
+One more source is reachable but was ruled out: [axb0306/cme-futures-ohlc](https://github.com/axb0306/cme-futures-ohlc) on GitHub has one-minute futures prices, but only from January 2026, and it names no licence.
+
+## Needs Alejandro
+
+1. **Allow `volare.unime.it`** in the network settings of the environment, so that a worker can read the terms and, if they allow it, download the data. The files may turn out to sit on another host.
+2. **If VOLARE's terms rule it out,** choose between:
+   - **LSE Data:** allow `londonstrategicedge.com` for the terms and `download.londonstrategicedge.com` for the data, create a free account and set its key as `LSE_API_KEY`. Where the company gets its data has not been checked.
+   - **Binance:** allow `data.binance.vision`. Read its terms first. Data sent to a cloud or AI provider is allowed only if the provider does not keep it or train on it, and this project runs in AI sessions. Results adapted from the data would have to be CC BY-NC-SA 4.0.
+3. **To close the licence question on the chosen source,** allow `www.bitstamp.net` and `www.kaggle.com`, or read [Bitstamp's terms](https://www.bitstamp.net/terms-of-use/) and the licence field of the Kaggle page in a browser.
+
+## Which hosts can be reached
+
+Tested with `curl` from the project's environment on 23 December 2026. The tool that reads web pages has the same limits: it failed on `support.kraken.com` and `www.coinbase.com`, and no other blocked page was tried with it.
+
+- **Reachable:** `github.com`, `raw.githubusercontent.com`, `pypi.org`, `files.pythonhosted.org`.
+- **Blocked:** `volare.unime.it`, `londonstrategicedge.com`, `data.binance.vision`, `api.binance.com`, `api.kraken.com`, `api.exchange.coinbase.com`, `www.bitstamp.net`, `datafeed.dukascopy.com`, `www.histdata.com`, `stooq.com`, `www.alphavantage.co`, `query1.finance.yahoo.com`, `fred.stlouisfed.org`, `registry.opendata.aws`, `www.kaggle.com`, `zenodo.org`, `huggingface.co`, `arxiv.org`.
+
+`download.londonstrategicedge.com` was not tested.

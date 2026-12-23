@@ -13,3 +13,7 @@ uv run pytest
 ```
 
 uv installs Python 3.13 and the locked dependencies the first time.
+
+## Data
+
+Prices are one-minute BTC/USD bars from Bitstamp, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. Bitstamp's own terms have not been checked, so this repository holds no prices. [docs/data-sources.md](docs/data-sources.md) compares the alternatives and says what is still open.
