@@ -7,17 +7,26 @@ models: with several equally good ones, all of them must be in the set. A model
 in the set is not proven good. The data could not tell it apart from the best.
 
 The procedure tests whether all models have the same expected loss. If not, it
-removes the one with the largest standardised excess loss over the average of
-the models still in, and tests again. This is the T_max version of the paper.
-The p-value of a model is the largest one seen up to its removal, so the
-p-values do not depend on alpha.
+removes the worst one and tests again. The p-value of a model is the largest one
+seen up to its removal, so the p-values do not depend on alpha.
+
+The paper has two statistics, and they fail in different ways:
+
+- ``max`` (T_max) compares each model with the average of the models still in. A
+  model with very noisy losses makes that average noisy, and can keep a clearly
+  worse model in the set.
+- ``range`` (T_R) compares each pair of models, so it does not have that problem.
+  With overlapping losses it leaves out good models more often than ``max``.
+
+Report both. If only ``range`` removes a model, either a noisy model was hiding
+it from ``max``, or the sample holds too few independent blocks to trust that.
 
 Losses of forecasts for the next 5 or 22 days overlap, so they are
 autocorrelated. The distribution of the mean losses therefore comes from a
 circular block bootstrap (Politis and Romano, 1992) that moves whole blocks of
 days, the same ones for every model.
 
-The set is a little too small when the sample holds few independent blocks: at
+The set is too small when the sample holds few independent blocks: at
 22 days, or when one model stays worse than another for weeks. Run
 ``python -m volforecast.mcs_simulation`` to see by how much, and read p-values
 just below alpha with that in mind.
@@ -31,6 +40,7 @@ References:
 """
 
 import math
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -40,6 +50,8 @@ from volforecast.types import check_dates
 MIN_BLOCKS = 10
 """Fewest blocks the sample must hold. With fewer, the bootstrap understates how
 much the mean losses vary and the set leaves out good models too often."""
+
+Statistic = Literal["max", "range"]
 
 
 def default_block_length(n_dates: int, horizon: int) -> int:
@@ -57,6 +69,7 @@ def model_confidence_set(
     losses: pd.DataFrame,
     horizon: int,
     *,
+    statistic: Statistic = "max",
     block_length: int | None = None,
     n_boot: int = 10_000,
     seed: int = 0,
@@ -72,6 +85,8 @@ def model_confidence_set(
     are multiples of 1 / ``n_boot``, so 0 means below that.
     """
     _check_losses(losses)
+    if statistic not in ("max", "range"):
+        raise ValueError("statistic must be 'max' or 'range'")
     if horizon < 1:
         raise ValueError("horizon must be one day or more")
     if n_boot < 1:
@@ -86,40 +101,60 @@ def model_confidence_set(
             f"at least {MIN_BLOCKS} blocks are needed"
         )
     values = losses.to_numpy(dtype=float)
-    p_values = _p_values(values, block_length, n_boot, np.random.default_rng(seed))
+    rng = np.random.default_rng(seed)
+    p_values = _p_values(values, statistic, block_length, n_boot, rng)
     return pd.Series(p_values, index=losses.columns, name="p_value")
 
 
 def _p_values(
-    losses: np.ndarray, block_length: int, n_boot: int, rng: np.random.Generator
+    losses: np.ndarray,
+    statistic: Statistic,
+    block_length: int,
+    n_boot: int,
+    rng: np.random.Generator,
 ) -> np.ndarray:
+    # Differences below this are rounding, for example between identical models.
+    tolerance = max(1e-12 * np.median(np.abs(losses)), np.finfo(float).tiny)
+    # Models are only compared with each other. Taking out what they share each
+    # day keeps one huge shared loss from drowning the other days in rounding.
+    losses = losses - losses.mean(axis=1, keepdims=True)
     n_models = losses.shape[1]
     means = losses.mean(axis=0)
     # How far each resampled mean loss falls from the mean loss in the sample.
     errors = _block_bootstrap_means(losses - means, block_length, n_boot, rng)
-    # Differences below this are rounding, for example between identical models.
-    tolerance = 1e-12 * np.abs(losses).max()
 
     p_values = np.ones(n_models)
     remaining = np.arange(n_models)
     largest = 0.0
     while len(remaining) > 1:
-        excess = means[remaining] - means[remaining].mean()
-        excess_errors = errors[:, remaining]
-        excess_errors = excess_errors - excess_errors.mean(axis=1, keepdims=True)
-        excess[np.abs(excess) <= tolerance] = 0.0
-        excess_errors[np.abs(excess_errors) <= tolerance] = 0.0
-        scale = np.sqrt((excess_errors**2).mean(axis=0))
-        scale = np.where(scale > 0, scale, max(tolerance, np.finfo(float).tiny))
-
-        statistics = excess / scale
-        worst = statistics.argmax()
-        # The distribution of the largest statistic if all models were equal.
-        null = (excess_errors / scale).max(axis=1)
-        largest = max(largest, float((null >= statistics[worst]).mean()))
+        worst, p_value = _test_equal_losses(
+            means[remaining], errors[:, remaining], statistic, tolerance
+        )
+        largest = max(largest, p_value)
         p_values[remaining[worst]] = largest
         remaining = np.delete(remaining, worst)
     return p_values
+
+
+def _test_equal_losses(
+    means: np.ndarray, errors: np.ndarray, statistic: Statistic, tolerance: float
+) -> tuple[int, float]:
+    """Position of the worst model, and the p-value of all being equally good."""
+    if statistic == "max":
+        gaps = means - means.mean()
+        gap_errors = errors - errors.mean(axis=1, keepdims=True)
+    else:
+        gaps = means[:, None] - means[None, :]
+        gap_errors = errors[:, :, None] - errors[:, None, :]
+    gaps[np.abs(gaps) <= tolerance] = 0.0
+    gap_errors[np.abs(gap_errors) <= tolerance] = 0.0
+    scale = np.maximum(np.sqrt((gap_errors**2).mean(axis=0)), tolerance)
+
+    scaled = gaps / scale
+    # The distribution of the largest scaled gap if all models were equal.
+    null = (gap_errors / scale).reshape(len(errors), -1).max(axis=1)
+    worst = int(np.unravel_index(scaled.argmax(), scaled.shape)[0])
+    return worst, float((null >= scaled.max()).mean())
 
 
 def _block_bootstrap_means(
