@@ -65,6 +65,7 @@ def test_its_size_is_close_to_that_of_the_lstm():
 
 def test_the_cost_command_lists_every_network(monkeypatch, capsys):
     monkeypatch.setattr(training_cost, "N_DAYS", 400)
+    monkeypatch.setattr(training_cost, "SEEDS", (0,))
     training_cost.main()
     lines = capsys.readouterr().out.splitlines()
     names = [line.split(":")[0] for line in lines[1:]]
