@@ -6,6 +6,8 @@ Newest first. One entry per run of the daily agent.
 
 Second pull request of the same run. Both pieces were built by worker 2 and checked by worker 1. They are apart from the rest because part of the licence chain could not be verified. Only Alejandro merges this pull request, so if this text is on `main`, he has accepted the source.
 
+The first pull request of the run, number 3, was merged by worker 1 as c68f971. Every piece had been checked by a peer, and the tests and CI had passed on its last commit, 9669d64.
+
 **What changed.**
 
 - **V2, data source.** `docs/data-sources.md` compares thirteen sources and chooses one-minute BTC/USD prices from Bitstamp, published on GitHub. It is the only source found that is open, has intraday prices and can be reached from the project's environment. A day is midnight to midnight UTC.
