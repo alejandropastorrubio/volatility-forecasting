@@ -120,6 +120,9 @@ def test_rounding_on_a_day_with_a_loss_near_zero_is_not_a_difference(loss, ratio
     first, second = loss(realised, forecast), loss(realised, forecast * (1 + 1e-15))
     assert first[7] != second[7]
     assert diebold_mariano(first, second, 1).p_value == 1
+    # The same when most days are outside the period, so their losses are zero.
+    inside = np.arange(200) < 60
+    assert diebold_mariano(first * inside, second * inside, 1).p_value == 1
 
 
 @pytest.mark.parametrize("loss", [qlike, squared_error])
@@ -128,7 +131,7 @@ def test_forecasts_equal_up_to_rounding_are_not_different(loss, share, rng):
     # Losses set to zero stand for days outside the period under test.
     inside = rng.random(1000) < share
     realised, forecast = np.exp(rng.normal(-9, 2, (2, 1000)))
-    same = forecast * (1 + 1e-14 * rng.standard_normal(1000))
+    same = forecast * (1 + 1e-12 * rng.standard_normal(1000))
     first, second = (loss(realised, f) * inside for f in (forecast, same))
     assert (first != second).any()
     assert diebold_mariano(first, second, 1).p_value == 1
