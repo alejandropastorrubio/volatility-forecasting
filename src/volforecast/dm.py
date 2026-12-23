@@ -34,8 +34,11 @@ import pandas as pd
 from numpy.typing import ArrayLike
 from scipy import fft, stats
 
-ROUNDING = 1e-12
-"""A gap below this share of the day's loss, or of the median loss, is rounding."""
+ROUNDING = 1e-9
+"""A gap below this share of the day's loss, or of a typical loss, is rounding.
+
+A squared error can multiply the rounding of a forecast a hundred times or more,
+so the limit is far above the precision of the numbers."""
 
 
 @dataclass(frozen=True)
@@ -75,10 +78,13 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     terms = cosine_terms(len(loss_a), horizon)
 
     difference = loss_a - loss_b
+    if not difference.any():
+        return DMResult(0.0, 0.0, 0.0, 1.0, terms)
     # Day by day, so that one day with a huge loss cannot hide the others. The
-    # median covers days when a loss is near zero but the numbers behind it are not.
+    # median covers days when a loss is near zero but the numbers behind it are
+    # not. It skips zeros, which mark the days outside the period under test.
     size = np.maximum(np.abs(loss_a), np.abs(loss_b))
-    rounding = ROUNDING * np.maximum(size, np.median(size))
+    rounding = ROUNDING * np.maximum(size, np.median(size[size > 0]))
     if (np.abs(difference) <= rounding).all():
         return DMResult(0.0, 0.0, 0.0, 1.0, terms)
     if (np.abs(difference - np.median(difference)) <= rounding).all():
