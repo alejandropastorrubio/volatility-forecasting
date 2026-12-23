@@ -276,8 +276,32 @@ def test_the_check_says_when_it_cannot_see_a_leak(history):
         check_no_look_ahead(ignores_the_table, history)
 
     outside = run_with(lambda table: PerfectForesight(history))
-    with pytest.raises(ValueError, match=r"\['suspect'\] forecast the same"):
+    message = "for suspect at 1 days, suspect at 5 days, suspect at 22 days, so"
+    with pytest.raises(ValueError, match=message):
         check_no_look_ahead(outside, history)
+
+
+def test_one_honest_horizon_does_not_hide_outside_data_at_another(history):
+    class HonestAtOneDay(PerfectForesight):
+        def predict(self, seen, horizon):
+            if horizon == 1:
+                return Mean.predict(self, seen, horizon)
+            return super().predict(seen, horizon)
+
+    run = run_with(lambda table: HonestAtOneDay(history))
+    with pytest.raises(ValueError, match="for suspect at 5 days, suspect at 22 days,"):
+        check_no_look_ahead(run, history)
+
+
+def test_a_date_without_later_forecasts_is_not_enough(history):
+    """After the last forecast day nothing can react, so outside data can hide."""
+    run = run_with(lambda table: PerfectForesight(history))
+    last = run(history)["date"].max()
+    with pytest.raises(ValueError, match="no date checked has a later forecast"):
+        check_no_look_ahead(run, history, dates=[last])
+    one_day = history.iloc[: SPLITS.train_days + max(HORIZONS)]
+    with pytest.raises(ValueError, match="no date checked has a later forecast"):
+        check_no_look_ahead(run, one_day)
 
 
 def test_the_forecast_days_must_not_depend_on_later_prices(history):

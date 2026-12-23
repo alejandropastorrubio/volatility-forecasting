@@ -85,16 +85,19 @@ def check_no_look_ahead(
     forecasts made up to that date to stay the same. A leak of a single day only
     shows in the forecasts made on the date itself, so the choice of dates
     matters. By default they are five of the forecast days, evenly spaced from
-    the first, which is a refit day, to the last. A pass is evidence, not proof.
+    the first, which is a refit day, to the last. A leak on a few days only needs
+    many dates. A pass is evidence, not proof.
 
     ``run`` must build everything from the table it receives: features, scaling
     and models. The check changes nothing else, so it cannot see a leak through
-    data taken from outside. It only notices a model that ignores the table.
+    data taken from outside. It only notices when all the forecasts of a model
+    at one horizon ignore the table, and for that one of the dates must have
+    later forecasts.
 
     It calls ``run`` twice before the first change, then once per date. Problems
     that would make the result meaningless raise a plain ``ValueError``: two
-    equal runs that differ, realised values that do not react to the change, or
-    a model that does not.
+    equal runs that differ, or realised values or later forecasts that do not
+    react to the change.
     """
     before = _by_key(run(table))
     if _moved(before, _by_key(run(table)), "forecast").any():
@@ -108,7 +111,7 @@ def check_no_look_ahead(
     if dates.empty or not dates.isin(made_on).all():
         raise ValueError("dates must name one or more days with a forecast")
 
-    models, reacted, has_later = set(before.index.unique("model")), set(), False
+    unmoved = before.index.droplevel("date").unique()
     rng = np.random.default_rng(seed)
     for date in dates:
         after = _by_key(run(_change_after(table, date, rng)))
@@ -133,13 +136,14 @@ def check_no_look_ahead(
             )
 
         later = before.index.difference(past.index).intersection(after.index)
-        has_later |= len(later) > 0
-        moved = _moved(before.loc[later], after.loc[later], "forecast")
-        reacted |= set(later[moved].unique("model"))
-    if has_later and models != reacted:
+        moved = later[_moved(before.loc[later], after.loc[later], "forecast")]
+        unmoved = unmoved.difference(moved.droplevel("date"))
+    if len(unmoved):
+        names = ", ".join(f"{model} at {days} days" for _, days, model in unmoved)
         raise ValueError(
-            f"{sorted(models - reacted)} forecast the same after the prices changed, "
-            "so they do not use the table and this check cannot see a leak"
+            f"no later forecast changed with the prices for {names}, so this check "
+            "cannot see a leak: they ignore the table, or no date checked has a "
+            "later forecast"
         )
 
 
