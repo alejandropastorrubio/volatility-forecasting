@@ -11,7 +11,6 @@ from volforecast.download import (
     clean_minutes,
     daily_prices,
     fetch,
-    intraday_returns,
 )
 
 START = pd.Timestamp("2024-02-28")
@@ -92,6 +91,8 @@ def test_gaps_and_bad_rows_are_reported_and_their_days_left_out(raw):
     minutes, report = clean_minutes(broken)
     assert (report.repeated, report.bad, report.missing) == (0, 4, 2)
     assert list(report.incomplete_days) == list(pd.date_range(START, periods=2))
+    third_day = raw["timestamp"].iloc[2 * MINUTES_PER_DAY :]
+    assert list(minutes.index) == list(pd.to_datetime(third_day, unit="s"))
     assert list(daily_prices(minutes).index) == [START + pd.Timedelta(days=2)]
     assert "2024-02-28, 2024-02-29" in str(report)
 
@@ -110,8 +111,8 @@ def test_stops_are_runs_without_a_trade_whether_filled_or_absent(raw):
 def test_no_row_of_a_repeated_minute_is_kept(raw):
     minutes, report = clean_minutes(pd.concat([raw, raw.iloc[[3]]]))
     assert (report.repeated, report.missing) == (1, 0)
-    assert START + pd.Timedelta(minutes=3) not in minutes.index
     assert list(report.incomplete_days) == [START]
+    assert minutes.index[0] == START + pd.Timedelta(days=1)
 
 
 def test_a_day_that_is_absent_altogether_is_reported(raw):
@@ -150,42 +151,19 @@ def test_a_day_runs_from_midnight_to_midnight_utc(raw):
     assert prices["open"].iloc[1] == second["open"].iloc[0]
 
 
-@pytest.mark.parametrize("step", [1, 5, 30])
-def test_intraday_returns_match_a_plain_loop(raw, step):
-    minutes, _ = clean_minutes(raw)
-    returns = intraday_returns(minutes, step)
-    assert returns.shape == (3, MINUTES_PER_DAY // step)
-    expected = np.empty(returns.shape)
-    for day in range(3):
-        rows = raw.iloc[day * MINUTES_PER_DAY : (day + 1) * MINUTES_PER_DAY]
-        before = rows["open"].iloc[0]
-        for k in range(returns.shape[1]):
-            after = rows["close"].iloc[(k + 1) * step - 1]
-            expected[day, k] = np.log(after / before)
-            before = after
-    np.testing.assert_allclose(returns, expected, atol=1e-12)
-
-
-def test_intraday_returns_add_up_to_the_open_to_close_return(raw):
-    minutes, _ = clean_minutes(raw)
-    prices = daily_prices(minutes)
-    returns = intraday_returns(minutes)
-    assert returns.index.equals(prices.index)
-    expected = np.log(prices["close"] / prices["open"])
-    np.testing.assert_allclose(returns.sum(axis=1), expected, atol=1e-12)
-
-
 def test_later_minutes_do_not_change_earlier_days(raw):
     end = 2 * MINUTES_PER_DAY
     changed = raw.copy()
     changed.loc[end:, ["open", "high", "low", "close"]] *= 7
-    for build in (daily_prices, intraday_returns):
-        before = build(clean_minutes(raw)[0]).iloc[:2]
-        for other in (raw.iloc[:end], changed):
-            after = build(clean_minutes(other)[0]).iloc[:2]
-            pd.testing.assert_frame_equal(before, after, check_freq=False)
+    before = daily_prices(clean_minutes(raw)[0]).iloc[:2]
+    for other in (raw.iloc[:end], changed):
+        after = daily_prices(clean_minutes(other)[0]).iloc[:2]
+        pd.testing.assert_frame_equal(before, after, check_freq=False)
 
 
-def test_step_must_divide_the_day(raw):
-    with pytest.raises(ValueError, match="step"):
-        intraday_returns(clean_minutes(raw)[0], step=7)
+def test_daily_prices_refuse_unordered_or_incomplete_days(raw):
+    minutes, _ = clean_minutes(raw)
+    with pytest.raises(ValueError, match="ascending"):
+        daily_prices(minutes.iloc[::-1])
+    with pytest.raises(ValueError, match="1,440"):
+        daily_prices(minutes.iloc[:-1])

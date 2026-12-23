@@ -132,17 +132,20 @@ def fetch(file: RemoteFile, raw_dir: Path = RAW_DIR) -> Path:
 
 
 def load_btcusd(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
-    """Download BTC/USD if needed and return its valid minutes and the report."""
+    """Download BTC/USD if needed, then clean it with ``clean_minutes``."""
     paths = [fetch(file, raw_dir) for file in BTCUSD_FILES]
     return clean_minutes(pd.concat([pd.read_csv(path) for path in paths]))
 
 
 def clean_minutes(raw: pd.DataFrame) -> tuple[pd.DataFrame, Report]:
-    """Index minutes by time, leave out what is wrong and report it.
+    """Return the minutes of every complete day, and a report on what was wrong.
 
     ``raw`` has the columns ``timestamp`` (Unix seconds at the start of the
     minute), ``open``, ``high``, ``low``, ``close`` and ``volume``. If a minute
-    is repeated, none of its rows is kept: there is no way to know which is right.
+    is repeated, none of its rows is valid: there is no way to know which is right.
+
+    The result is indexed by the start of each minute, in ascending order, so it
+    can go to ``daily_prices`` and to ``realised.realised_variance``.
     """
     columns = ["timestamp", *PRICE_COLUMNS, "volume"]
     if raw.empty or not set(columns) <= set(raw.columns):
@@ -157,12 +160,12 @@ def clean_minutes(raw: pd.DataFrame) -> tuple[pd.DataFrame, Report]:
     repeated = minutes.index.duplicated(keep=False)
     bad = _is_bad(minutes)
     valid = minutes[~(repeated | bad)]
+    valid_in_day = valid.groupby(valid.index.normalize())["close"].transform("size")
+    complete = valid[valid_in_day == MINUTES_PER_DAY]
 
     first, last = minutes.index[0], minutes.index[-1]
     every_minute = pd.date_range(first, last, freq="min")
     all_days = pd.date_range(first.normalize(), last.normalize(), freq="D")
-    per_day = valid.groupby(valid.index.normalize()).size()
-    per_day = per_day.reindex(all_days, fill_value=0)
     # A minute that is absent has no trade either.
     traded = every_minute.isin(minutes.index[minutes["volume"] > 0])
     quiet = pd.Series(~traded, index=every_minute)
@@ -173,45 +176,25 @@ def clean_minutes(raw: pd.DataFrame) -> tuple[pd.DataFrame, Report]:
         repeated=minutes.index[repeated].nunique(),
         bad=int(bad.sum()),
         missing=len(every_minute) - minutes.index.nunique(),
-        incomplete_days=all_days[per_day < MINUTES_PER_DAY],
+        incomplete_days=all_days.difference(complete.index.normalize()),
         quiet_by_year=quiet.groupby(every_minute.year).mean(),
         stops=_find_stops(quiet),
     )
-    return valid, report
+    return complete, report
 
 
 def daily_prices(minutes: pd.DataFrame) -> pd.DataFrame:
-    """Daily open, high, low and close of every complete day."""
-    complete = _complete_days(minutes)
-    prices = complete.groupby(complete.index.normalize()).agg(
-        {"open": "first", "high": "max", "low": "min", "close": "last"}
-    )
-    return check_prices(prices)
+    """Daily open, high, low and close from minutes in ascending order.
 
-
-def intraday_returns(minutes: pd.DataFrame, step: int = 5) -> pd.DataFrame:
-    """Log returns over ``step`` minutes: one row per complete day.
-
-    Same layout as ``simulate.SimulatedMarket.intraday_returns``. The first
-    return starts at the day's open, so each row adds up to that day's
-    open-to-close return and nothing crosses midnight.
+    Every day must be complete, as ``clean_minutes`` leaves them.
     """
-    if step < 1 or MINUTES_PER_DAY % step:
-        raise ValueError("step must divide the 1,440 minutes of a day")
-    complete = _complete_days(minutes)
-    days = complete.index[::MINUTES_PER_DAY].normalize()
-    close = np.log(complete["close"].to_numpy()).reshape(len(days), MINUTES_PER_DAY)
-    open_ = np.log(complete["open"].to_numpy()[::MINUTES_PER_DAY])
-    ends = np.column_stack([open_, close[:, step - 1 :: step]])
-    return pd.DataFrame(np.diff(ends, axis=1), index=days)
-
-
-def _complete_days(minutes: pd.DataFrame) -> pd.DataFrame:
-    index = minutes.index
-    if not (index.is_unique and index.is_monotonic_increasing):
-        raise ValueError("minutes must be unique and in ascending order")
-    size = pd.Series(1, index=index).groupby(index.normalize()).transform("size")
-    return minutes[(size == MINUTES_PER_DAY).to_numpy()]
+    if not minutes.index.is_monotonic_increasing:
+        raise ValueError("minutes must be in ascending order")
+    by_day = minutes.groupby(minutes.index.normalize())
+    if (by_day.size() != MINUTES_PER_DAY).any():
+        raise ValueError("a day does not have 1,440 minutes")
+    prices = by_day.agg({"open": "first", "high": "max", "low": "min", "close": "last"})
+    return check_prices(prices)
 
 
 def _is_bad(minutes: pd.DataFrame) -> np.ndarray:
