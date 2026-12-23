@@ -1,13 +1,19 @@
 """Compare any set of models out of sample and write the results table.
 
-    uv run python -m volforecast.evaluate --models ewma har
+    uv run python -m volforecast.evaluate --models ewma har garch
 
 runs the models over the walk-forward splits on simulated prices and writes
 three files: the forecasts, the results as CSV and the results as Markdown.
 Every row and every heading says which data they come from.
+
+The neural models need PyTorch and take minutes, so they run only when named:
+
+    uv run --group neural python -m volforecast.evaluate --models har lstm
 """
 
 import argparse
+import importlib
+import importlib.util
 import shlex
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -19,15 +25,35 @@ from volforecast.dm import diebold_mariano
 from volforecast.losses import qlike, squared_error
 from volforecast.mcs import model_confidence_set
 from volforecast.models.ewma import EWMA
+from volforecast.models.garch import GARCH
 from volforecast.models.har import HAR
 from volforecast.simulate import simulate_market
 from volforecast.splits import EXPANDING, ROLLING
 from volforecast.types import Forecaster, check_forecasts, make_history
 from volforecast.walkforward import walk_forward
 
+NETWORKS = {
+    "linear": ("neural", "LinearNetwork"),
+    "lstm": ("neural", "LSTMNetwork"),
+    "transformer": ("transformer", "TransformerNetwork"),
+}
+"""Module and class of each network. PyTorch is imported when one is built."""
+
+
+def _neural(name: str) -> Callable[[], Forecaster]:
+    def build() -> Forecaster:
+        neural = importlib.import_module("volforecast.models.neural")
+        module, network = NETWORKS[name]
+        found = importlib.import_module(f"volforecast.models.{module}")
+        return neural.NeuralForecaster(getattr(found, network), seed=0)
+
+    return build
+
+
+CLASSIC_MODELS = {"ewma": EWMA, "har": HAR, "garch": GARCH}
 MODELS: dict[str, Callable[[], Forecaster]] = {
-    "ewma": EWMA,
-    "har": HAR,
+    **CLASSIC_MODELS,
+    **{name: _neural(name) for name in NETWORKS},
 }
 SPLITS = {"expanding": EXPANDING, "rolling": ROLLING}
 LOSSES = {"qlike": qlike, "mse": squared_error}
@@ -218,7 +244,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
         prog="python -m volforecast.evaluate",
         description="Compare models out of sample and write the results table.",
     )
-    parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
+    parser.add_argument(
+        "--models", nargs="+", choices=MODELS, default=list(CLASSIC_MODELS)
+    )
     parser.add_argument("--baseline", choices=MODELS, default="har")
     parser.add_argument("--data", choices=["simulated"], default="simulated")
     parser.add_argument("--window", choices=SPLITS, default="expanding")
@@ -230,6 +258,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
     if options.baseline not in options.models:
         parser.error(f"add the baseline {options.baseline} to --models")
 
+    needs_torch = not NETWORKS.keys().isdisjoint(options.models)
+    if needs_torch and importlib.util.find_spec("torch") is None:
+        parser.error("the neural models need PyTorch: use uv run --group neural")
     if options.assets < 1:
         parser.error("--assets must be one or more")
 
@@ -253,7 +284,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
     # Every option that changes the numbers, defaults included. The output folder
     # does not, and it could put a local path in a file meant to be shared.
     kept = {name: v for name, v in vars(options).items() if name != "out"}
-    command = ["uv", "run", "python", "-m", "volforecast.evaluate"]
+    group = ["--group", "neural"] if needs_torch else []
+    command = ["uv", "run", *group, "python", "-m", "volforecast.evaluate"]
     for name, value in kept.items():
         values = value if isinstance(value, list) else [value]
         command += [f"--{name}", *map(str, values)]

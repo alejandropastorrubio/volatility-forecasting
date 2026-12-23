@@ -4,7 +4,9 @@ import pytest
 
 from volforecast.dm import diebold_mariano
 from volforecast.evaluate import (
+    CLASSIC_MODELS,
     MODELS,
+    NETWORKS,
     PERIODS,
     RESULT_COLUMNS,
     compare,
@@ -167,11 +169,28 @@ def test_no_model_looks_ahead():
     splits = WalkForward("expanding", train_days=300, refit_every=10)
 
     def run(table: pd.DataFrame) -> pd.DataFrame:
-        return walk_forward("simulated-4", table, MODELS, splits)
+        return walk_forward("simulated-4", table, CLASSIC_MODELS, splits)
 
     made_on = run(history)["date"].unique()
     assert len(made_on) == 19
     check_no_look_ahead(run, history, dates=made_on[:-1])
+
+
+@pytest.mark.parametrize("name", NETWORKS)
+def test_neural_models_run_in_the_walk_forward(name):
+    """Their own tests check that they do not look ahead."""
+    pytest.importorskip("torch", reason="needs the neural group")
+    history = simulated_histories(1, 325, seed=5)["simulated-5"]
+    splits = WalkForward("expanding", train_days=300, refit_every=10)
+    forecasts = walk_forward("simulated-5", history, {name: MODELS[name]}, splits)
+    assert len(forecasts) == 4 * 3
+
+
+def test_neural_models_ask_for_pytorch(monkeypatch, capsys):
+    monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
+    with pytest.raises(SystemExit):
+        main(["--models", "har", "lstm"])
+    assert "--group neural" in capsys.readouterr().err
 
 
 def test_command_runs_end_to_end_and_labels_the_data(tmp_path, capsys):
