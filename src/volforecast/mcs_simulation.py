@@ -12,12 +12,13 @@ daily draws follow an AR(1) process, as when a model stays worse for weeks.
 import argparse
 import math
 from collections.abc import Sequence
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 from scipy.signal import lfilter
 
-from volforecast.mcs import default_block_length, model_confidence_set
+from volforecast.mcs import Statistic, model_confidence_set
 
 
 def simulate_losses(
@@ -26,17 +27,19 @@ def simulate_losses(
     horizon: int,
     rng: np.random.Generator,
     *,
+    noise: Sequence[float] | None = None,
     persistence: float = 0.0,
 ) -> pd.DataFrame:
     """Losses of ``len(excess)`` models whose expected loss is 1 + excess.
 
-    Excess is in units of the standard deviation of a model's own part of a
-    one-day loss. ``persistence`` is the correlation between one day and the next
-    before averaging over the horizon.
+    ``noise`` is the standard deviation of each model's own part of a one-day
+    loss, 1 by default. ``persistence`` is the correlation between one day and the
+    next before averaging over the horizon.
     """
     n_draws = n_dates + horizon - 1
     shared = rng.standard_normal((n_draws, 1))
-    daily = rng.standard_normal((n_draws, len(excess))) + shared
+    own = rng.standard_normal((n_draws, len(excess)))
+    daily = shared + own * (1.0 if noise is None else np.asarray(noise))
     daily[1:] *= math.sqrt(1 - persistence**2)
     daily = lfilter([1.0], [1.0, -persistence], daily, axis=0)
     windows = np.lib.stride_tricks.sliding_window_view(daily, horizon, axis=0)
@@ -51,10 +54,12 @@ def survival(
     n_dates: int,
     horizon: int,
     *,
+    statistic: Statistic = "max",
     alpha: float = 0.10,
     n_repeats: int = 500,
     n_boot: int = 500,
     block_length: int | None = None,
+    noise: Sequence[float] | None = None,
     persistence: float = 0.0,
     seed: int = 0,
 ) -> tuple[float, float]:
@@ -67,9 +72,16 @@ def survival(
     all_best_kept = 0
     others_kept = 0
     for repeat in range(n_repeats):
-        losses = simulate_losses(excess, n_dates, horizon, rng, persistence=persistence)
+        losses = simulate_losses(
+            excess, n_dates, horizon, rng, noise=noise, persistence=persistence
+        )
         p_values = model_confidence_set(
-            losses, horizon, block_length=block_length, n_boot=n_boot, seed=repeat
+            losses,
+            horizon,
+            statistic=statistic,
+            block_length=block_length,
+            n_boot=n_boot,
+            seed=repeat,
         )
         kept = p_values.to_numpy() >= alpha
         all_best_kept += kept[best].all()
@@ -78,13 +90,20 @@ def survival(
     return all_best_kept / n_repeats, others_kept / n_others if n_others else math.nan
 
 
+class Case(NamedTuple):
+    name: str
+    excess: tuple[float, ...]
+    noise: tuple[float, ...] | None = None
+    persistence: float = 0.0
+
+
 CASES = (
-    ("4 equal", (0.0, 0.0, 0.0, 0.0), 0.0),
-    ("4 equal, persistent", (0.0, 0.0, 0.0, 0.0), 0.9),
-    ("3 best, 2 worse", (0.0, 0.0, 0.0, 0.1, 0.3), 0.0),
-    ("1 best, 3 worse", (0.0, 0.1, 0.1, 0.3), 0.0),
+    Case("4 equal", (0.0, 0.0, 0.0, 0.0)),
+    Case("4 equal, persistent", (0.0, 0.0, 0.0, 0.0), persistence=0.9),
+    Case("3 best, 2 worse", (0.0, 0.0, 0.0, 0.1, 0.3)),
+    Case("1 best, 3 worse", (0.0, 0.1, 0.1, 0.3)),
+    Case("2 best (1 noisy), 1 worse", (0.0, 0.0, 0.3), noise=(1.0, 10.0, 1.0)),
 )
-"""Name, excess loss of each model, and persistence."""
 
 
 def main() -> None:
@@ -94,26 +113,30 @@ def main() -> None:
     parser.add_argument("--alpha", type=float, default=0.10)
     args = parser.parse_args()
     print(f"level {1 - args.alpha:.0%}, {args.repeats} repeats, {args.boot} resamples")
-    print("case                 dates horizon block  all best kept  others kept")
-    for name, excess, persistence in CASES:
+    print("best: share of repeats that keep all the best models")
+    print("others: share of the other models kept")
+    print(f"{'':<43}{'max':>15}{'range':>15}")
+    columns = f"{'best':>8}{'others':>7}" * 2
+    print(f"{'case':<27}{'dates':>7}{'horizon':>9}{columns}")
+    for case in CASES:
         for n_dates in (750, 2500):
             for horizon in (1, 5, 22):
-                best, others = survival(
-                    excess,
-                    n_dates,
-                    horizon,
-                    alpha=args.alpha,
-                    n_repeats=args.repeats,
-                    n_boot=args.boot,
-                    persistence=persistence,
-                )
-                others_text = "-" if math.isnan(others) else f"{others:.3f}"
-                print(
-                    f"{name:<20} {n_dates:>5} {horizon:>7} "
-                    f"{default_block_length(n_dates, horizon):>5} "
-                    f"{best:>15.3f} {others_text:>12}",
-                    flush=True,
-                )
+                print(f"{case.name:<27}{n_dates:>7}{horizon:>9}", end="")
+                for statistic in ("max", "range"):
+                    best, others = survival(
+                        case.excess,
+                        n_dates,
+                        horizon,
+                        statistic=statistic,
+                        alpha=args.alpha,
+                        n_repeats=args.repeats,
+                        n_boot=args.boot,
+                        noise=case.noise,
+                        persistence=case.persistence,
+                    )
+                    others_text = "-" if math.isnan(others) else f"{others:.3f}"
+                    print(f"{best:>8.3f}{others_text:>7}", end="")
+                print(flush=True)
 
 
 if __name__ == "__main__":
