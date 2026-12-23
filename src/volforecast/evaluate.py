@@ -9,7 +9,6 @@ Every row and every heading says which data they come from.
 
 import argparse
 import shlex
-import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
@@ -75,6 +74,8 @@ def turbulent_days(history: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.Series:
     part. Only the threshold comes from all of ``dates``, and no model sees it.
     """
     trailing = history["variance"].rolling(TURBULENT_WINDOW).mean().loc[dates]
+    if trailing.isna().any():
+        raise ValueError(f"every date needs {TURBULENT_WINDOW} days of history")
     return trailing > trailing.quantile(1 - TURBULENT_SHARE)
 
 
@@ -96,12 +97,13 @@ def compare(
     of that series is zero exactly when the models are equal in the period.
     """
     check_forecasts(forecasts)
-    if baseline not in set(forecasts["model"]):
+    models = set(forecasts["model"])
+    if baseline not in models:
         raise ValueError(f"the baseline {baseline} has no forecasts")
     rows = []
     for (asset, horizon), group in forecasts.groupby(["asset", "horizon"]):
         table = group.pivot_table(index="date", columns="model", values="forecast")
-        if table.isna().any(axis=None):
+        if set(table) != models or table.isna().any(axis=None):
             raise ValueError("every model must forecast on the same days")
         realised = group.groupby("date")["realised"].first()
         is_turbulent = turbulent[asset].loc[table.index].to_numpy(dtype=bool)
@@ -109,6 +111,9 @@ def compare(
         members = dict(
             zip(PERIODS, (everything, ~is_turbulent, is_turbulent), strict=True)
         )
+        for period, inside in members.items():
+            if not inside.any():
+                raise ValueError(f"{asset} has no {period} days")
         for loss_name, loss in LOSSES.items():
             losses = pd.DataFrame(
                 {model: loss(realised, table[model]) for model in table},
@@ -209,7 +214,6 @@ def _cell(row: pd.Series, loss: str) -> str:
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
-    arguments = sys.argv[1:] if arguments is None else list(arguments)
     parser = argparse.ArgumentParser(
         prog="python -m volforecast.evaluate",
         description="Compare models out of sample and write the results table.",
@@ -226,6 +230,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
     if options.baseline not in options.models:
         parser.error(f"add the baseline {options.baseline} to --models")
 
+    if options.assets < 1:
+        parser.error("--assets must be one or more")
+
     histories = simulated_histories(options.assets, options.days, options.seed)
     models = {name: MODELS[name] for name in options.models}
     splits = SPLITS[options.window]
@@ -233,17 +240,25 @@ def main(arguments: Sequence[str] | None = None) -> None:
         [walk_forward(asset, h, models, splits) for asset, h in histories.items()],
         ignore_index=True,
     )
+    # Saved before the tests, which refuse a sample that is too short for them.
+    options.out.mkdir(parents=True, exist_ok=True)
+    forecasts.assign(data=options.data).to_csv(
+        options.out / "forecasts.csv", index=False
+    )
+
     dates = pd.DatetimeIndex(forecasts["date"].unique())
     turbulent = {asset: turbulent_days(h, dates) for asset, h in histories.items()}
     results = compare(forecasts, turbulent, options.data, options.baseline)
 
-    command = shlex.join(["uv", "run", "python", "-m", "volforecast.evaluate"])
-    command = " ".join([command, shlex.join(arguments)]).strip()
-    options.out.mkdir(parents=True, exist_ok=True)
-    labelled = forecasts.assign(data=options.data)
-    labelled.to_csv(options.out / "forecasts.csv", index=False)
+    # Every option that changes the numbers, defaults included. The output folder
+    # does not, and it could put a local path in a file meant to be shared.
+    kept = {name: v for name, v in vars(options).items() if name != "out"}
+    command = ["uv", "run", "python", "-m", "volforecast.evaluate"]
+    for name, value in kept.items():
+        values = value if isinstance(value, list) else [value]
+        command += [f"--{name}", *map(str, values)]
     results.to_csv(options.out / "results.csv", index=False)
-    report = to_markdown(results, options.baseline, command)
+    report = to_markdown(results, options.baseline, shlex.join(command))
     (options.out / "results.md").write_text(report, encoding="utf-8")
     print(f"{options.data} data: wrote {options.out}/results.md")
 
