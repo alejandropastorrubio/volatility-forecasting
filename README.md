@@ -13,3 +13,11 @@ uv run pytest
 ```
 
 uv installs Python 3.13 and the locked dependencies the first time.
+
+## Compare models
+
+```bash
+uv run python -m volforecast.evaluate
+```
+
+This runs the models day by day over simulated prices, refitting them as time moves on, and writes the forecasts and a results table to `results/simulated/`. `--help` lists the options. Results on simulated prices test the code. They say nothing about markets.

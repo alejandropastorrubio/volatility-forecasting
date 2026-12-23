@@ -103,6 +103,16 @@ def test_days_may_differ_in_length(bars):
     assert cut[short_day] < whole[short_day]
 
 
+def test_a_day_shorter_than_one_return_starts_at_its_own_open():
+    """Two days of two bars, sampled every five: one return a day."""
+    log_open = np.array([[0.0, 0.01], [0.50, 0.52]])
+    log_close = np.array([[0.01, 0.03], [0.52, 0.51]])
+    bars = bars_from_logs(
+        log_open, log_close, pd.to_datetime(["2024-01-01", "2024-01-02"])
+    )
+    np.testing.assert_allclose(realised_variance(bars, every=5), [0.03**2, 0.01**2])
+
+
 def test_output_fits_the_history_table(market, bars):
     variance = check_variance(realised_variance(bars))
     history = make_history(market.prices, variance)
