@@ -16,6 +16,11 @@ dev = [
     "pytest>=9.2",
     "ruff>=0.17",
 ]
+# Several GB on Linux, because PyPI only has the build with GPU support. Kept
+# apart so that everything else installs without it.
+neural = [
+    "torch>=2.16",
+]
 
 [build-system]
 requires = ["hatchling"]
