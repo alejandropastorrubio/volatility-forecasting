@@ -203,9 +203,9 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
         "",
         f"Turbulent days are the {TURBULENT_SHARE:.0%} with the highest variance "
         "over the month up to the day of the forecast. The last column says whether "
-        "the model is in the 90% model confidence set over all days. At 22 days that "
-        "set can leave out a good model more than 10% of the time: see "
-        "`volforecast.mcs_simulation`.",
+        "the model is in the 90% model confidence set over all days. That set leaves "
+        "out a good model more than 10% of the time at 22 days or when losses are "
+        "persistent: see `volforecast.mcs_simulation`.",
         "",
     ]
     for (asset, loss), table in results.groupby(["asset", "loss"], sort=False):

@@ -186,6 +186,17 @@ def test_neural_models_run_in_the_walk_forward(name):
     assert len(forecasts) == 4 * 3
 
 
+def test_each_name_builds_its_own_network():
+    """A swapped name would change the answer of the project without an error."""
+    pytest.importorskip("torch", reason="needs the neural group")
+    built = {name: MODELS[name]().network.__name__ for name in NETWORKS}
+    assert built == {
+        "linear": "LinearNetwork",
+        "lstm": "LSTMNetwork",
+        "transformer": "TransformerNetwork",
+    }
+
+
 def test_neural_models_ask_for_pytorch(monkeypatch, capsys):
     monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
     with pytest.raises(SystemExit):
