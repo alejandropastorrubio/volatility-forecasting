@@ -28,4 +28,10 @@ On Linux the first run downloads about 3 GB and takes 5.5 GB on disk, because th
 uv run python -m volforecast.evaluate
 ```
 
-This runs the models day by day over simulated prices, refitting them as time moves on, and writes the forecasts and a results table to `results/simulated/`. `--help` lists the options. Results on simulated prices test the code. They say nothing about markets.
+This runs the models day by day over simulated prices, refitting them as time moves on, and writes the forecasts and a results table to `results/simulated/`. `--help` lists the options. The linear network, the LSTM and the transformer take minutes and run only when named:
+
+```bash
+uv run --group neural python -m volforecast.evaluate --models har lstm transformer
+```
+
+Results on simulated prices test the code. They say nothing about markets.
