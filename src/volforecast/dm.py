@@ -35,7 +35,7 @@ from numpy.typing import ArrayLike
 from scipy import fft, stats
 
 ROUNDING = 1e-12
-"""Differences smaller than this share of the largest loss count as zero."""
+"""A gap below this share of the day's loss, or of the median loss, is rounding."""
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,8 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     """Test whether two models have the same expected loss.
 
     Pass one loss per forecast for one asset, in date order, with a forecast made
-    every day. ``horizon`` is the number of days each forecast covers.
+    every day. ``horizon`` is the number of days each forecast covers. The order
+    is checked when both losses are a Series, whose index must be ascending.
 
     Two models with the same losses give a statistic of 0 and a p-value of 1. A
     difference that is constant but not zero has no variance to test against, so
@@ -63,6 +64,8 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     if isinstance(loss_a, pd.Series) and isinstance(loss_b, pd.Series):
         if not loss_a.index.equals(loss_b.index):
             raise ValueError("the two losses must have the same index")
+        if not loss_a.index.is_monotonic_increasing or not loss_a.index.is_unique:
+            raise ValueError("losses must be in date order, one per date")
     loss_a = np.asarray(loss_a, dtype=float)
     loss_b = np.asarray(loss_b, dtype=float)
     if loss_a.ndim != 1 or loss_a.shape != loss_b.shape:
@@ -72,10 +75,13 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     terms = cosine_terms(len(loss_a), horizon)
 
     difference = loss_a - loss_b
-    rounding = ROUNDING * max(np.abs(loss_a).max(), np.abs(loss_b).max())
-    if np.abs(difference).max() <= rounding:
+    # Day by day, so that one day with a huge loss cannot hide the others. The
+    # median covers days when a loss is near zero but the numbers behind it are not.
+    size = np.maximum(np.abs(loss_a), np.abs(loss_b))
+    rounding = ROUNDING * np.maximum(size, np.median(size))
+    if (np.abs(difference) <= rounding).all():
         return DMResult(0.0, 0.0, 0.0, 1.0, terms)
-    if np.ptp(difference) <= rounding:
+    if (np.abs(difference - np.median(difference)) <= rounding).all():
         raise ValueError("the loss difference is constant, so it cannot be tested")
 
     mean, standard_error = mean_and_standard_error(difference, horizon)
