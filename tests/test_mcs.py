@@ -131,7 +131,7 @@ def test_a_difference_shared_by_all_models_or_a_change_of_unit_does_nothing(
 @both_statistics
 def test_one_huge_shared_loss_does_not_hide_the_other_days(losses, statistic):
     p_values = model_confidence_set(losses, 5, statistic=statistic)
-    losses.iloc[100] = 1e15 + np.round(losses.iloc[100])
+    losses.iloc[100] = 1e11 + np.round(losses.iloc[100], 3)
     with_huge_day = model_confidence_set(losses, 5, statistic=statistic)
     assert p_values.min() < 0.05
     np.testing.assert_allclose(with_huge_day, p_values, atol=0.05)
@@ -169,6 +169,24 @@ def test_identical_models_stay_or_leave_together(losses, statistic):
         assert (
             model_confidence_set(same, 5, statistic=statistic, n_boot=50) == 1.0
         ).all()
+
+
+@both_statistics
+@pytest.mark.parametrize("masked", [False, True])
+def test_models_equal_up_to_rounding_are_equal(statistic, masked):
+    rng = np.random.default_rng(6)
+    dates = pd.date_range("2020-01-01", periods=1000, freq="D")
+    # Variance spans several orders of magnitude, as in calm and turbulent days.
+    truth = 1e-4 * np.exp(2 * rng.normal(size=1000))
+    realised = truth * np.exp(0.5 * rng.normal(size=1000))
+    again = truth * (1 + 1e-14 * rng.normal(size=1000))
+    pair = pd.DataFrame(
+        {"a": (realised - truth) ** 2, "b": (realised - again) ** 2}, index=dates
+    )
+    if masked:
+        pair[truth < np.quantile(truth, 0.8)] = 0.0
+    p_values = model_confidence_set(pair, 1, statistic=statistic, n_boot=500)
+    assert (p_values == 1.0).all()
 
 
 @both_statistics

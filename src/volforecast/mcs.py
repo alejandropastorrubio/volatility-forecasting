@@ -114,7 +114,9 @@ def _p_values(
     rng: np.random.Generator,
 ) -> np.ndarray:
     # Differences below this are rounding, for example between identical models.
-    tolerance = max(1e-12 * np.median(np.abs(losses)), np.finfo(float).tiny)
+    # The rounding of a mean grows with the mean absolute value, not the median,
+    # which is zero if most days are masked.
+    tolerance = max(1e-12 * np.abs(losses).mean(), np.finfo(float).tiny)
     # Models are only compared with each other. Taking out what they share each
     # day keeps one huge shared loss from drowning the other days in rounding.
     losses = losses - losses.mean(axis=1, keepdims=True)
