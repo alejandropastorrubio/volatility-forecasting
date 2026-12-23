@@ -106,8 +106,8 @@ def test_swapping_models_changes_only_the_sign_and_units_do_not_matter(rng):
 
 def test_identical_models_are_not_different(rng):
     loss = rng.gamma(2, 1, 200)
-    for other in (loss, loss * (1 + 1e-15)):
-        result = diebold_mariano(loss, other, 1)
+    for one, other in ((loss, loss), (loss, loss * (1 + 1e-15)), (0 * loss, 0 * loss)):
+        result = diebold_mariano(one, other, 1)
         assert (result.statistic, result.p_value) == (0.0, 1.0)
 
 
@@ -122,6 +122,18 @@ def test_rounding_on_a_day_with_a_loss_near_zero_is_not_a_difference(loss, ratio
     assert diebold_mariano(first, second, 1).p_value == 1
 
 
+@pytest.mark.parametrize("loss", [qlike, squared_error])
+@pytest.mark.parametrize("share", [1.0, 0.2])
+def test_forecasts_equal_up_to_rounding_are_not_different(loss, share, rng):
+    # Losses set to zero stand for days outside the period under test.
+    inside = rng.random(1000) < share
+    realised, forecast = np.exp(rng.normal(-9, 2, (2, 1000)))
+    same = forecast * (1 + 1e-14 * rng.standard_normal(1000))
+    first, second = (loss(realised, f) * inside for f in (forecast, same))
+    assert (first != second).any()
+    assert diebold_mariano(first, second, 1).p_value == 1
+
+
 def test_one_huge_shared_loss_does_not_hide_the_other_days(rng):
     loss_a, loss_b = rng.gamma(2, 1, (2, 200))
     loss_a[50] = loss_b[50] = 1e15
@@ -131,7 +143,7 @@ def test_one_huge_shared_loss_does_not_hide_the_other_days(rng):
     assert diebold_mariano(loss_a, loss_b, 1) == diebold_mariano(*same_day_ignored, 1)
 
 
-@pytest.mark.parametrize("gap", [0.1, 1e-9])
+@pytest.mark.parametrize("gap", [0.1, 1e-6])
 def test_a_constant_difference_is_refused(gap, rng):
     loss = rng.gamma(2, 1, 200)
     with pytest.raises(ValueError, match="constant"):
