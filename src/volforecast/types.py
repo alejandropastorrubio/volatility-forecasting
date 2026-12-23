@@ -144,7 +144,7 @@ def check_forecasts(forecasts: pd.DataFrame) -> pd.DataFrame:
     if (forecasts["realised"] < 0).any():
         raise ValueError("realised variance cannot be negative")
     targets = forecasts.groupby(["asset", "date", "horizon"])["realised"]
-    if (targets.nunique() > 1).any():
+    if (targets.max() != targets.min()).any():
         raise ValueError("models are compared with different realised values")
     return forecasts
 
