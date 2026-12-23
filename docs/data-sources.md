@@ -33,7 +33,7 @@ So the project commits the download script, attributes both authors wherever res
 - **Period:** 1 January 2012 to 23 December 2026 at the commit below, with one row for every minute.
 - **Checks passed:** no missing values, no gaps in the timestamps, no row where high or low contradicts open or close.
 - **Quiet minutes:** the publisher fills minutes without trades, or with the exchange down, with a flat price and zero volume. They are 95% of 2012, 39% of 2013, 24% to 33% of each year from 2014 to 2016, 8% of 2017 and under 4% of every year since. Realised variance before 2017 rests on far fewer real prices.
-- **Outages:** the publisher lists known ones in `data/provenance/btcusd_bitstamp_1min.csv`. The longest is 108 hours from 5 January 2015.
+- **Stops in trading:** the longest run of minutes without a trade is 108 hours from 5 January 2015, after the exchange was hacked. From 2017 on, the longest is 4.8 hours, on 25 April 2020. Find stops from runs of zero volume, not from the publisher's list in `data/provenance/btcusd_bitstamp_1min.csv`: that list also has maintenance windows, two of them 13 and 30 days long, during which trading went on as normal.
 - **Calm and turbulent periods:** both are there. From 2017 on, the median daily volatility of a year, annualised, goes from 35% in 2023 to 86% in 2017.
 
 Suggestion for V4 and V7: start the main sample on 1 January 2017, and fix that date before any model is evaluated. That leaves 3,643 complete days.
@@ -58,6 +58,13 @@ print(bars.index[0], bars.index[-1], "missing values:", bars.isna().sum().sum())
 print("steps other than 60 s:", (bars["timestamp"].diff().iloc[1:] != 60).sum())
 print("rows with contradictory prices:", wrong.sum())
 
+quiet = bars["volume"] == 0
+run = (quiet != quiet.shift()).cumsum()[quiet]
+runs = pd.DataFrame({"start": run.index, "run": run.to_numpy()}).groupby("run")["start"].agg(["min", "size"])
+for since in ["2012", "2017"]:
+    longest = runs[runs["min"] >= since].nlargest(1, "size").iloc[0]
+    print(f"longest stop since {since}: {longest['size'] / 60:.1f} hours from {longest['min']}")
+
 day = bars.index.normalize()
 opens = bars["open"].groupby(day).transform("first")
 close = bars["close"].resample("5min").last()
@@ -71,7 +78,7 @@ daily = bars["close"].groupby(day).last().to_frame("close").assign(open=bars["op
 gap = np.log(daily["open"] / daily["close"].shift()) ** 2
 print("overnight share of variance from 2017, %:", 100 * gap["2017":].sum() / (gap + variance)["2017":].sum())
 by_year = pd.DataFrame({
-    "quiet minutes, %": 100 * (bars["volume"] == 0).groupby(bars.index.year).mean(),
+    "quiet minutes, %": 100 * quiet.groupby(bars.index.year).mean(),
     "median volatility, %": volatility.groupby(volatility.index.year).median(),
 })
 print(by_year.round(1))
