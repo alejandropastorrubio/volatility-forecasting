@@ -18,8 +18,10 @@ from volforecast.models.neural import (  # noqa: E402
 )
 from volforecast.models.transformer import TransformerNetwork  # noqa: E402
 from volforecast.simulate import simulate_market  # noqa: E402
+from volforecast.splits import WalkForward  # noqa: E402
 from volforecast.targets import forward_mean_variance  # noqa: E402
 from volforecast.types import HORIZONS, Forecaster, make_history  # noqa: E402
+from volforecast.walkforward import check_no_look_ahead, walk_forward  # noqa: E402
 
 QUICK = TrainingSettings(max_epochs=3)
 WINDOW = 22
@@ -140,21 +142,37 @@ def test_the_callers_random_state_and_threads_do_not_matter_or_change(history):
 
 
 @each_network
-def test_forecasts_do_not_change_when_later_days_change(network, history):
-    last_day = 1200
-    changed = after(history, last_day + 1)
-    assert not changed.equals(history)
-    results = []
-    for table in (history, changed):
-        model = quick(network)
-        model.fit(table.iloc[:1101])
-        results.append(
-            [
-                forecasts(model, table.iloc[: day + 1])
-                for day in range(1100, last_day + 1, 20)
-            ]
-        )
-    assert results[0] == results[1]
+def test_walk_forward_does_not_look_ahead(network, history):
+    """Checked on every forecast day that has a later one."""
+    splits = WalkForward("rolling", train_days=200, refit_every=6)
+
+    def run(table: pd.DataFrame) -> pd.DataFrame:
+        return walk_forward("simulated", table, {"it": lambda: quick(network)}, splits)
+
+    table = history.iloc[:232]
+    made_on = run(table)["date"].unique()
+    assert len(made_on) == 11
+    check_no_look_ahead(run, table, dates=made_on[:-1])
+
+
+def test_features_match_values_worked_out_by_hand():
+    dates = pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
+    prices = pd.DataFrame(
+        {
+            "open": [100.0, 100.0, 100.0],
+            "high": 100 * np.exp([0.02, 0.0, 0.0]),
+            "low": 100 * np.exp([0.0, -0.03, 0.0]),
+            "close": 100 * np.exp([0.02, -0.03, 0.0]),
+        },
+        index=dates,
+    )
+    variance = pd.Series([0.01**2, 0.02**2, 0.0], index=dates)
+    values = daily_features(
+        make_history(prices, variance), ("scaled_return", "log_variance"), floor=1e-6
+    )
+    # 0.02 / 0.01, -0.03 / 0.02, and no move on a day without variance.
+    np.testing.assert_allclose(values[:, 0], [2.0, -1.5, 0.0])
+    np.testing.assert_allclose(values[:, 1], np.log([1e-4, 4e-4, 1e-6]))
 
 
 def test_a_feature_uses_its_own_day_alone(history):
