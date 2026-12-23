@@ -2,6 +2,71 @@
 
 Newest first. One entry per run of the daily agent.
 
+## 2026-12-23: foundations, tests, models and the evaluation command
+
+First run of the daily agent, with eight workers. No model has seen a market price yet. Everything below was measured on simulated prices or in simulations, so it tests the code and says nothing about markets.
+
+**What changed.** Every piece was checked by a worker other than its author, on the exact commit, with the checker's own cases and not only the tests.
+
+| Piece | Built by | Checked by |
+| --- | --- | --- |
+| V1 project skeleton, shared interfaces, CI | worker 1 | worker 2 |
+| V3 simulated prices | worker 1 | worker 3 |
+| V5 range-based variance | worker 1 | worker 3 |
+| V6 realised variance | worker 1 | worker 3 |
+| V7 walk-forward splits and look-ahead check | worker 3 | worker 6 |
+| V8 losses and Diebold-Mariano test | worker 4 | workers 3 and 6 |
+| V9 model confidence set | worker 5 | worker 3 |
+| V10 EWMA and HAR-RV | worker 6 | worker 1 |
+| V11 GARCH(1,1) | worker 7 | worker 4 |
+| V12 linear network and LSTM | worker 8 | worker 2 |
+| V13 small transformer | worker 8 | worker 2 |
+| V14 evaluation command | worker 1 | worker 6 |
+
+The data source (V2) and the download script (V4) are built and checked too, but they are not in this pull request. Part of the licence chain could not be verified, so they wait for Alejandro in a pull request of their own.
+
+**Results with numbers.**
+
+- **The textbook Diebold-Mariano test is too eager here.** When two equally good forecasts have errors that last for weeks (autocorrelation 0.9), it rejects 14% to 15% of the time at the 5% level for one-day forecasts. The version in `dm.py`, an equal-weighted cosine estimate of the variance with t critical values, rejects 5% to 6%. With errors that last for months (0.97), ours still rejects 9% to 11% at 1 and 5 days, against 17% to 34% for the textbook one. V15 should report how persistent the loss differences are. With 1,000 forecasts, ours finds a clearly better model in 97%, 94% and 65% of samples at 1, 5 and 22 days. Command: `uv run python -m volforecast.dm_simulation`.
+- **The 90% model confidence set is close to its level only when losses are not persistent.** With four equally good models and 2,500 dates it keeps all four in 89%, 90% and 86% of repeats at 1, 5 and 22 days. With 750 dates: 87%, 86% and 81%. When daily losses have autocorrelation 0.9, it keeps all four in 83% to 85% of repeats with 2,500 dates and 75% to 78% with 750. One very noisy model can protect a worse one with the default statistic. `statistic="range"` avoids that but keeps good models a little less often. Command: `uv run python -m volforecast.mcs_simulation`.
+- **HAR needs a floor.** Least squares gave 23 forecasts at or below zero in 30,012. The floor, the smallest positive target in the fitting window, acted on 0.22% of them. Command: `uv run pytest -s tests/test_har.py -k floor_rarely`.
+- **Range estimators are too low when prices are sampled.** With 78 prices a day, Parkinson gives 0.86 of the true variance, and Garman-Klass and Rogers-Satchell 0.80. `tests/test_ranges.py` holds the bounds.
+- **Size and cost of the networks.** Linear 399 parameters, LSTM 4,707, transformer 5,635. One fit on 2,500 days takes 2 to 4, 12 to 26 and 21 to 40 seconds on one thread of a busy machine. Command: `uv run --group neural python -m volforecast.training_cost`.
+
+**Decisions made, all before any real result.**
+
+- Variance covers open to close. Range and intraday measures cannot see the overnight move, so GARCH uses open-to-close returns to stay on the same scale.
+- The target is defined once, in `targets.py`. Models receive a copy of the days up to t and nothing else.
+- QLIKE is log(forecast) + realised / forecast. It stays finite on a day with zero variance, and differences between models are the same as in the usual form.
+- Splits: at least 1,000 days to train on and a refit every 66 days, expanding or rolling.
+- A day is turbulent if the variance of the month up to it is in the top quarter. The label never uses the outcome being forecast.
+- Realised variance uses 5-minute returns.
+
+**Worth knowing next time.**
+
+- PyTorch without its CUDA packages does not import: the libraries are linked against them. The CPU build is on `download.pytorch.org`, which is blocked here. PyTorch is therefore in its own dependency group, `neural`, and CI installs all of it.
+- `check_no_look_ahead` tries five dates by default and can miss a leak that touches few days. Give it many dates on a short table. It cannot see data that a model reads from outside the table.
+- One start is not enough for the GARCH fit: the optimiser reported success up to 21 log-likelihood units below the best maximum. The code uses two. They can still miss it after one isolated extreme day (3 of 60 samples at 10 daily deviations with 500 days, none at 5 or 7). A third start was tried and dropped: forecasts did not clearly improve and a fit took 1.8 times as long.
+- GARCH forecasts the scale of squared open-to-close returns. If the variance measure is higher or lower on average, GARCH carries that gap as a bias. V15 has to deal with it openly.
+- The confidence set needs 660 forecast days at 22 days ahead, and refuses fewer.
+- To test for leaks, change one simulated table. Two simulations of different length with the same seed do not share highs and lows.
+- Merge commits need the co-author line as well.
+- Most papers are on blocked hosts. The methods were written from known formulas and compared with the `arch` 9.0.0 package in throwaway environments, where HAR, EWMA, GARCH and the confidence set agree.
+
+**New dependencies.** numpy, pandas and scipy for tables, statistics and optimisation. PyTorch for the neural models, in the group `neural`. pytest and ruff for development.
+
+**Not verified.** The papers behind the methods were not read. No result on real prices exists. The transformer has not been tuned, and its forecasts vary more between seeds than those of the LSTM.
+
+**Next.** V15 was too big, so it is split in three. V15a, several network seeds and both confidence set statistics, is ready now. V15b and V15c, the results on real prices, wait for Alejandro's decision on the data. The seeds should run in separate processes: five seeds of the transformer on 3,500 days take an estimated one to two hours on one core. On simulated prices the spread between seeds was as large as the gap between models, so one seed proves nothing.
+
+**Questions for Alejandro.**
+
+1. Needs Alejandro: the data source, see the second pull request.
+2. Should a second HAR, fitted on QLIKE or on log variance, join the baselines? The networks are trained on QLIKE and HAR by least squares, so a win on QLIKE could come from the loss and not from the model.
+3. Are 1,000 training days right for the first window? On simulated prices the LSTM trailed HAR with 1,000 days and was level with 2,500. This has to be settled before the first real result.
+4. Commits end with "Claude Opus 5.5", as the routine asks, but this run used Opus 5.6. Should the line change?
+5. Needs Alejandro: allow `download.pytorch.org` if the 3 GB install of PyTorch in CI should shrink to the CPU build.
+
 ## 2026-12-18: set up
 
 Repository created with its roadmap and these rules. The daily agent starts tomorrow.
