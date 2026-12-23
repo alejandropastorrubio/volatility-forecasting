@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 # Downloaded market data stays out of git unless its licence allows sharing.
 data/raw/
+# Results on simulated prices test the code. They are not findings.
+results/simulated/

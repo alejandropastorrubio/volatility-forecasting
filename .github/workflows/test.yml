@@ -1,0 +1,24 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.32"
+      # The neural group holds PyTorch. Without it the neural tests are skipped.
+      - run: uv sync --locked --group neural
+      - run: uv run --locked --group neural ruff check
+      - run: uv run --locked --group neural ruff format --check
+      - run: uv run --locked --group neural pytest
