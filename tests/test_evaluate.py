@@ -230,9 +230,11 @@ def test_command_needs_the_baseline_among_the_models(capsys):
 
 def test_forecasts_are_saved_even_if_the_sample_is_too_short_to_test(tmp_path):
     options = ["--models", "ewma", "har", "--assets", "1", "--days", "1060"]
+    (tmp_path / "results.md").write_text("from an earlier run", encoding="utf-8")
     with pytest.raises(ValueError, match="too few"):
         main([*options, "--out", str(tmp_path)])
     assert len(pd.read_csv(tmp_path / "forecasts.csv")) == 39 * 3 * 2
+    assert not (tmp_path / "results.md").exists()
 
 
 def test_the_set_column_uses_the_90_percent_level(results):

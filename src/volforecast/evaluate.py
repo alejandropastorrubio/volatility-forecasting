@@ -273,6 +273,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
     )
     # Saved before the tests, which refuse a sample that is too short for them.
     options.out.mkdir(parents=True, exist_ok=True)
+    for name in ("results.csv", "results.md"):
+        # Left from an earlier run, they would not belong to these forecasts.
+        (options.out / name).unlink(missing_ok=True)
     forecasts.assign(data=options.data).to_csv(
         options.out / "forecasts.csv", index=False
     )
