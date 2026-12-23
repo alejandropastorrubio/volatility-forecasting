@@ -113,8 +113,6 @@ How each page was read matters, because most providers are blocked from this env
 | Deutsche Börse on AWS | Xetra and Eurex, 1 minute | [AWS registry](https://registry.opendata.aws/deutsche-boerse-pds/) | Excerpt, licence not found | No longer maintained. |
 | Federal Reserve H.10, on FRED | Exchange rates, one value a day | [EUR/USD series](https://fred.stlouisfed.org/series/DEXUSEU) | Excerpt | Public domain, citation requested. No high, low or intraday prices, so no good variance measure. |
 
-One more source is reachable but was ruled out: [axb0306/cme-futures-ohlc](https://github.com/axb0306/cme-futures-ohlc) on GitHub has one-minute futures prices, but only from January 2026, and it names no licence.
-
 ## Needs Alejandro
 
 1. **Allow `volare.unime.it`** in the network settings of the environment, so that a worker can read the terms and, if they allow it, download the data. The files may turn out to sit on another host.
