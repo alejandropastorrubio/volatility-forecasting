@@ -9,7 +9,12 @@ Four tables and one protocol:
 - ``Forecaster``: what a model must implement.
 
 Returns are natural-log returns as decimals, so a 1% daily move has variance
-0.0001. Dates are timezone-naive and strictly ascending.
+0.0001. Dates are timezone-naive, at midnight and strictly ascending.
+
+Variance covers the day from open to close. It leaves out the move from one
+close to the next open, because range and intraday measures cannot see it. A
+model that works with returns must use log(close / open), or its forecasts will
+be on a different scale from the variance it is judged against.
 
 The ``check_*`` functions raise ``ValueError`` with the first problem they find
 and return their argument, so they can wrap an expression.
@@ -44,7 +49,10 @@ class Forecaster(Protocol):
         ...
 
     def predict(self, history: pd.DataFrame, horizon: int) -> float:
-        """Forecast the mean daily variance over days t+1 to t+horizon.
+        """Forecast the mean of ``variance`` over days t+1 to t+horizon.
+
+        The result must be above zero. A model that can go below, such as a
+        linear regression, needs its own floor.
 
         ``history`` may be longer than the one passed to ``fit``: parameters
         stay fixed between refits while the data moves on.
@@ -59,6 +67,8 @@ def check_dates(index: pd.Index) -> None:
         raise ValueError("dates must be timezone-naive")
     if index.hasnans:
         raise ValueError("the index has missing dates")
+    if (index != index.normalize()).any():
+        raise ValueError("dates must be at midnight")
     if not index.is_unique:
         raise ValueError("the index has repeated dates")
     if not index.is_monotonic_increasing:
@@ -109,8 +119,9 @@ def check_history(history: pd.DataFrame) -> pd.DataFrame:
 def check_forecasts(forecasts: pd.DataFrame) -> pd.DataFrame:
     """Check a forecast table.
 
-    Forecasts must be strictly positive because QLIKE divides by them. Realised
-    values may be zero: a loss that cannot handle that must say so itself.
+    Forecasts must be strictly positive because QLIKE divides by them. All
+    models must share the realised value of an asset, date and horizon. It may be
+    zero: a loss that cannot handle that must say so itself.
     """
     _check_columns(forecasts, FORECAST_COLUMNS)
     keys = ["asset", "date", "horizon", "model"]
@@ -120,6 +131,8 @@ def check_forecasts(forecasts: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("there is more than one forecast for the same key")
     if not pd.api.types.is_datetime64_dtype(forecasts["date"]):
         raise ValueError("date must hold timezone-naive datetimes")
+    if (forecasts["date"] != forecasts["date"].dt.normalize()).any():
+        raise ValueError("dates must be at midnight")
     horizon = forecasts["horizon"]
     if not pd.api.types.is_integer_dtype(horizon) or (horizon < 1).any():
         raise ValueError("horizon must be a whole number of days, one or more")
@@ -130,6 +143,9 @@ def check_forecasts(forecasts: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("forecasts must be positive")
     if (forecasts["realised"] < 0).any():
         raise ValueError("realised variance cannot be negative")
+    targets = forecasts.groupby(["asset", "date", "horizon"])["realised"]
+    if (targets.nunique() > 1).any():
+        raise ValueError("models are compared with different realised values")
     return forecasts
 
 

@@ -62,6 +62,7 @@ def test_valid_prices_pass(prices):
         (lambda p: p.iloc[::-1], "ascending"),
         (lambda p: p.iloc[[0, 1, 1]], "repeated"),
         (lambda p: p.set_axis([*p.index[:2], pd.NaT]), "missing dates"),
+        (lambda p: p.set_axis(p.index + pd.Timedelta(hours=12)), "midnight"),
         (lambda p: p.assign(close=[101.0, np.nan, 100.0]), "missing"),
         (lambda p: p.assign(low=[99.0, 0.0, 99.0]), "positive"),
         (lambda p: p.assign(high=[100.5, 101.0, 100.0]), "high"),
@@ -108,6 +109,7 @@ def test_valid_forecasts_pass(forecasts):
         (lambda f: f.assign(horizon=1, date=f["date"].iloc[0]), "more than one"),
         (lambda f: f.assign(date=f["date"].dt.strftime("%Y-%m-%d")), "date"),
         (lambda f: f.assign(date=f["date"].dt.tz_localize("UTC")), "date"),
+        (lambda f: f.assign(date=f["date"] + pd.Timedelta(hours=12)), "midnight"),
         (lambda f: f.assign(model=["ewma", None, "ewma"]), "cannot be missing"),
         (lambda f: f.assign(horizon=[0, 5, 1]), "horizon"),
         (lambda f: f.assign(horizon=[1.5, 5.0, 1.0]), "horizon"),
@@ -119,6 +121,15 @@ def test_valid_forecasts_pass(forecasts):
 def test_bad_forecasts_are_rejected(forecasts, change, message):
     with pytest.raises(ValueError, match=message):
         check_forecasts(change(forecasts))
+
+
+def test_models_must_share_the_realised_value(forecasts):
+    other = forecasts.assign(model="har")
+    both = pd.concat([forecasts, other], ignore_index=True)
+    assert check_forecasts(both) is both
+    both.loc[3, "realised"] *= 1.01
+    with pytest.raises(ValueError, match="different realised"):
+        check_forecasts(both)
 
 
 def test_forecaster_protocol_needs_both_methods():
