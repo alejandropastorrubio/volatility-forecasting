@@ -87,9 +87,10 @@ def test_gaps_and_bad_rows_are_reported_and_their_days_left_out(raw):
     broken.loc[5, "high"] = broken.loc[5, "low"] / 2
     broken.loc[6, "close"] = np.nan
     broken.loc[7, "low"] = 0.0
+    broken.loc[9, "low"] = broken.loc[9, "high"]
     broken = broken.drop(index=[MINUTES_PER_DAY + 10, MINUTES_PER_DAY + 11])
     minutes, report = clean_minutes(broken)
-    assert (report.repeated, report.bad, report.missing) == (0, 3, 2)
+    assert (report.repeated, report.bad, report.missing) == (0, 4, 2)
     assert list(report.incomplete_days) == list(pd.date_range(START, periods=2))
     assert list(daily_prices(minutes).index) == [START + pd.Timedelta(days=2)]
     assert "2024-02-28, 2024-02-29" in str(report)
@@ -108,7 +109,7 @@ def test_stops_are_runs_without_a_trade_whether_filled_or_absent(raw):
 
 def test_no_row_of_a_repeated_minute_is_kept(raw):
     minutes, report = clean_minutes(pd.concat([raw, raw.iloc[[3]]]))
-    assert report.repeated == 1
+    assert (report.repeated, report.missing) == (1, 0)
     assert START + pd.Timedelta(minutes=3) not in minutes.index
     assert list(report.incomplete_days) == [START]
 
