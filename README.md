@@ -1,47 +1,55 @@
 # Volatility forecasting
 
-Does a small transformer forecast volatility better than HAR-RV, GARCH(1,1) and EWMA? Out of sample, across horizons and assets, with proper statistical tests.
+**Can a small AI model predict how much a price will move better than the simple formulas used for decades?**
 
-**Status:** the models, the statistical tests and the evaluation command are built and tested on simulated prices. There are no results on market prices yet, so the question is open. See [ROADMAP.md](ROADMAP.md) and [JOURNAL.md](JOURNAL.md).
+> **Status:** the models and the tests are built. There are no results on real prices yet, so the question is still open.
 
-## Run the tests
+## The problem
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from a fresh clone:
+Volatility is how much a price moves, up or down. Banks and funds forecast it every day to decide how much risk to take. It is easier to predict than the direction of the price, because calm days tend to follow calm days and turbulent ones follow turbulent ones.
+
+Simple formulas already do this well. Many papers claim that neural networks do it better, but the comparison is easy to get wrong: letting a model see the future by accident, using weak rivals, or calling luck a win.
+
+## What it does
+
+It runs a fair race between the two sides, on days that no model has seen:
+
+| Side | Models |
+|---|---|
+| Classic formulas | EWMA (recent days count more), HAR-RV (averages of the last day, week and month) and GARCH(1,1) |
+| Neural networks | a linear network, an LSTM and a small transformer |
+
+Each model predicts the next 1, 5 and 22 days. The rules are fixed before seeing any result: every model gets the same data, none can look ahead, and statistical tests decide whether a difference is real or luck. If the transformer loses, that gets published too.
+
+The first real data will be Bitcoin prices, minute by minute, since 2017.
+
+## Try it
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and then:
 
 ```bash
-uv run pytest
+uv run pytest                            # tests
+uv run python -m volforecast.evaluate    # compares the classic models on simulated prices
+uv run python -m volforecast.download    # downloads the Bitcoin prices (150 MB)
 ```
 
-uv installs Python 3.13 and the locked dependencies the first time.
+Results on simulated prices only show that the code works. They say nothing about real markets.
 
-This skips the tests of the neural models, which need PyTorch. To run them too:
+The neural networks need PyTorch, about 3 GB on Linux, and take minutes:
 
 ```bash
 uv run --group neural pytest
-```
-
-On Linux the first run downloads about 3 GB and takes 5.5 GB on disk, because the PyTorch build on PyPI includes GPU support. The models train on a CPU.
-
-## Compare models
-
-```bash
-uv run python -m volforecast.evaluate
-```
-
-This runs the models day by day over simulated prices, refitting them as time moves on, and writes the forecasts and a results table to `results/simulated/`. `--help` lists the options. The linear network, the LSTM and the transformer take minutes and run only when named:
-
-```bash
 uv run --group neural python -m volforecast.evaluate --models har lstm transformer
 ```
 
-Results on simulated prices test the code. They say nothing about markets.
-
 ## Data
 
-Prices are one-minute BTC/USD bars from Bitstamp, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. Bitstamp's own terms have not been checked, so this repository holds no prices. [docs/data-sources.md](docs/data-sources.md) compares the alternatives and says what is still open.
+One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. This repository holds the download script and no prices. [Why this source, and what is still open](docs/data-sources.md).
 
-Download the prices (150 MB) into `data/raw/` and see what is missing or wrong in them:
+## Learn more
 
-```bash
-uv run python -m volforecast.download
-```
+- [What comes next](ROADMAP.md) and [what was done each day](JOURNAL.md)
+
+The code is under the [MIT licence](LICENSE).
+
+Much of the code is written by AI agents on a schedule. One agent builds each piece and a different one checks it: [how they work](docs/workers.md).
