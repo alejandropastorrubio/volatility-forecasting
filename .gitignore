@@ -5,3 +5,6 @@ __pycache__/
 data/raw/
 # Results on simulated prices test the code. They are not findings.
 results/simulated/
+# Keys never go in the repository.
+.env
+.env.*
