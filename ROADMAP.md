@@ -20,14 +20,13 @@ Until V2 is done, everything is built and tested on the simulated prices from V3
 - [x] **V1. Project skeleton.** `uv` project, package `volforecast`, tests, CI on GitHub Actions, and the interfaces above as typed code.
   Needs: nothing. Files: `pyproject.toml`, `src/volforecast/types.py`, `.github/workflows/test.yml`.
   Done when: the tests run from a fresh clone with one command.
-- [ ] **V2. Data source.** Compare free sources of intraday or daily open, high, low and close prices for liquid assets. Check each licence on the provider's own pages. Pick one that allows publishing results, and ideally the data.
+- [x] **V2. Data source.** Compare free sources of intraday or daily open, high, low and close prices for liquid assets. Check each licence on the provider's own pages. Pick one that allows publishing results, and ideally the data.
   Needs: nothing. Files: `docs/data-sources.md`.
   Done when: the comparison cites each licence page with the date it was read, and names one choice and the reason.
-  Status: written and checked, not merged. Needs Alejandro: part of the licence chain is not verified. It waits in its own pull request, together with V4.
 - [x] **V3. Simulated prices.** A generator with known true variance, calm and turbulent periods and a fixed seed.
   Needs: V1. Files: `src/volforecast/simulate.py`.
   Done when: sample variance matches the true variance within a stated tolerance.
-- [ ] **V4. Download script.** Fetch the chosen data and turn it into the price interface.
+- [x] **V4. Download script.** Fetch the chosen data and turn it into the price interface.
   Needs: V1 and V2. Files: `src/volforecast/download.py`.
   Done when: it runs from a fresh clone, reports gaps and bad rows, and commits no data the licence forbids sharing.
 
