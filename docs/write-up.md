@@ -117,7 +117,7 @@ The protocol fixed three more runs, with other training days. The table holds th
 
 **HAR on QLIKE beats the usual HAR in all four runs** on QLIKE, by 0.023 to 0.086. The p-value is below 0.05 in eleven of the twelve cases, and 0.073 in the other.
 
-**The simplest network is the one to watch.** In both runs with 2,000 days the linear network beats HAR on QLIKE at one day ahead, by 0.043 (0.001) and 0.037 (0.005). With the last 1,000 days it is behind instead, by 0.043 (0.076). It has 399 weights on the logs of past variance and the returns, and no layers. The rule does not cover these tests and they are not corrected.
+**The simplest network is the one to watch.** In both runs with 2,000 days the linear network beats HAR on QLIKE at one day ahead, by 0.043 (0.001) and 0.037 (0.005). With the last 1,000 days it is behind instead, by 0.043 (0.076). It is a single linear layer on the logs of past variance and the scaled returns, with 399 parameters for the three horizons. Both runs judge the same days, so they are closer to one piece of evidence than to two. The rule does not cover these tests and they are not corrected.
 
 ### Which input matters?
 
