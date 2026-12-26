@@ -2,7 +2,11 @@
 
 **Can a small AI model predict how much a price will move better than the simple formulas used for decades?**
 
-> **Status:** the models and the tests are built. There are no results on real prices yet, so the question is still open.
+> **First answer, on Bitcoin: no sign of it.** Over 2,622 days, a small transformer was not clearly better or worse than the best simple formula, a regression with four parameters. Its average error was a little higher. The next step is to test more assets than Bitcoin.
+
+![Average error of each model minus that of the transformer, with 95% intervals. One simple formula, HAR on QLIKE, and the two simpler networks are better than the transformer on average.](docs/transformer-against-others.png)
+
+*Each dot is a rival. Left of zero, it beats the transformer. If its line crosses zero, the gap could be luck. QLIKE is the measure of error. [How to read it, and the full story](docs/write-up.md).*
 
 ## The problem
 
@@ -21,7 +25,7 @@ It runs a fair race between the two sides, on days that no model has seen:
 
 Each model predicts the next 1, 5 and 22 days. The rules are fixed before seeing any result: every model gets the same data, none can look ahead, and statistical tests decide whether a difference is real or luck. If the transformer loses, that gets published too.
 
-The first real data will be Bitcoin prices, minute by minute, since 2017.
+The first real data are Bitcoin prices, minute by minute, since 2017.
 
 ## Try it
 
@@ -29,18 +33,13 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and then:
 
 ```bash
 uv run pytest                            # tests
-uv run python -m volforecast.evaluate    # compares the classic models on simulated prices
-uv run python -m volforecast.download    # downloads the Bitcoin prices (150 MB)
+uv run python -m volforecast.evaluate    # compares the formulas on simulated prices
+uv run python -m volforecast.evaluate --data bitcoin   # the same on Bitcoin (downloads 150 MB)
 ```
 
 Results on simulated prices only show that the code works. They say nothing about real markets.
 
-The neural networks need PyTorch, about 3 GB on Linux, and take minutes:
-
-```bash
-uv run --group neural pytest
-uv run --group neural python -m volforecast.evaluate --models har lstm transformer
-```
+The neural networks need PyTorch, about 3 GB on Linux. The [write-up](docs/write-up.md#run-it-again) has the commands that repeat the published results, in about two hours on four cores.
 
 ## Data
 
@@ -48,6 +47,8 @@ One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitsta
 
 ## Learn more
 
+- [The write-up](docs/write-up.md): question, data, method, results and limits
+- [Every table](results/bitcoin)
 - [The rules of the comparison](docs/protocol.md), written before any result on real prices
 - [What comes next](ROADMAP.md) and [what was done each day](JOURNAL.md)
 
