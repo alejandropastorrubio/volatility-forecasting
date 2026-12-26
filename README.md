@@ -12,7 +12,7 @@
 
 Volatility is how much a price moves, up or down. Banks and funds forecast it every day to decide how much risk to take. It is easier to predict than the direction of the price, because calm days tend to follow calm days and turbulent ones follow turbulent ones.
 
-Simple formulas already do this well. Many papers claim that neural networks do it better, but the comparison is easy to get wrong: letting a model see the future by accident, using weak rivals, or calling luck a win.
+Simple formulas already do this well. It is often claimed that neural networks do it better, but the comparison is easy to get wrong: letting a model see the future by accident, using weak rivals, or calling luck a win.
 
 ## What it does
 

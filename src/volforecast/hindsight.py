@@ -22,7 +22,8 @@ from volforecast.types import HORIZONS
 from volforecast.verdict import CHALLENGER, CLASSIC, holm, judge
 
 RIVAL = "har-qlike"
-"""The classic model with the lowest QLIKE at one and five days."""
+"""The classic model with the lowest QLIKE at one and five days. At 22 days EWMA is
+level with it."""
 
 
 def daily_losses(run: pd.DataFrame, horizon: int) -> pd.DataFrame:
@@ -158,8 +159,8 @@ def to_markdown(run: pd.DataFrame, history: pd.DataFrame, refits: list[int]) -> 
         "## Does the answer depend on the change to the test?",
         "",
         f"The Diebold-Mariano test uses at most {MAX_TERMS} cosine waves since the "
-        "day of these results. The change was made on simulated losses, and pushed "
-        "before the first forecast on real prices was saved. The p-values are for "
+        "day of these results. The change was chosen on simulated losses, and pushed "
+        "before any two models were compared on real prices. The p-values are for "
         f"the transformer against `{RIVAL}`.",
         "",
         "| Days ahead | Test | p-value | After Holm's correction | Answer |",

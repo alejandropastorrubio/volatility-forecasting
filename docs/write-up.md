@@ -1,12 +1,12 @@
 # Does a small transformer forecast Bitcoin's volatility better than simple formulas?
 
-**No, as far as these data can tell.** Over 2,622 days the transformer is not clearly better or worse than the classic models at 1, 5 or 22 days ahead. On average it does a little worse than a regression with four parameters, once that regression is fitted on the same loss as the network. The gap is within what chance can produce. In three more runs with other training days it never wins, and in two of them it loses at 1 and 5 days.
+**No, as far as these data can tell.** Over 2,622 days the transformer is not clearly better or worse than the classic models at 1, 5 or 22 days ahead. At 1 and 5 days it does a little worse on average than a regression with four parameters, once that regression is fitted on the same loss as the network. The gap is within what chance can produce. In three more runs with other training days it never wins, and in two of them it loses at 1 and 5 days.
 
-**What did matter was the loss.** Fitting the same regression on QLIKE, a loss made for volatility, instead of least squares improved it clearly at every horizon.
+**What did matter was the loss.** Fitting the same regression on QLIKE, a loss made for volatility, instead of least squares improved it clearly on that loss at every horizon.
 
 ## The question
 
-Volatility is how much a price moves, up or down. Risk limits, option prices and position sizes all depend on a forecast of it. Formulas with two to four parameters have done that job well for decades. Many papers report that neural networks do it better.
+Volatility is how much a price moves, up or down. Risk limits, option prices and position sizes all depend on a forecast of it. Formulas with two to four parameters have done that job well for decades. It is often claimed that neural networks do it better.
 
 Three mistakes make such a claim easy to get by accident: the model sees a little of the future, the rivals are weak, or luck is taken for skill. This project is built around avoiding them. The comparison was [written down](protocol.md) and committed before any two models were compared on real prices.
 
@@ -48,7 +48,15 @@ The networks read two numbers per day: the log of the variance, and the daily re
 
 **Seeds.** A network trained twice with different random numbers gives different forecasts. Each one is trained with five seeds, and its loss on a day is the mean of the five. That is what somebody who trains it once gets on average.
 
-**Luck.** The Diebold-Mariano test asks if the gap between two models could be chance. The hard part is that forecast errors last: a model that is too high today tends to be too high tomorrow, so 2,622 days hold much less evidence than 2,622 independent ones. In a simulation with 2,500 days and errors that last for a season, a common version of the test called two equally good models different in 53% of the samples at one day ahead, instead of the stated 5%. The [version used here](../src/volforecast/dm.py) does so in 5% to 6%. The price is a little power: it finds a small real gap in 85% of the samples and not in 98%. Both come from `uv run python -m volforecast.dm_simulation`.
+**Luck.** The Diebold-Mariano test asks if the gap between two models could be chance. The hard part is that forecast errors last: a model that is too high today tends to be too high tomorrow, so 2,622 days hold much less evidence than 2,622 independent ones. The table comes from a simulation with 2,500 days and errors that last for a season. It holds the share of samples in which each version calls two equally good models different, one day ahead, and the share in which it finds a small real gap when errors last for weeks. The first should be 5%.
+
+| Version of the test | Equal models called different | Small gap found |
+| --- | ---: | ---: |
+| Textbook | 53% | 98% |
+| This project, until the day of the results | 23% | 91% |
+| This project, as used here | 5% | 85% |
+
+The last step was a [cap on one setting](../src/volforecast/dm.py). It was chosen on simulated losses, and pushed to GitHub before any two models were compared on real prices. The command is `uv run python -m volforecast.dm_simulation`.
 
 **The rule.** At each horizon the transformer wins if it beats all five classic models and each test rejects equality at the 5% level. It loses if one of them beats it, after a correction for five tests. Otherwise the data cannot tell.
 
@@ -70,15 +78,15 @@ The table holds the QLIKE of the transformer minus that of each rival. Below zer
 
 To give the numbers a scale: a forecast that is always a third too high costs 0.038 more than an exact one.
 
-**The answer by the rule is "the data cannot tell" at all three horizons.** The transformer does not win, because HAR on QLIKE has the lower mean each time. It does not lose either, because no test against a classic model that beats it is clear enough.
+**The answer by the rule is "the data cannot tell" at all three horizons.** The transformer does not win, because HAR on QLIKE has the lower mean each time. At 22 days EWMA does too, by as little. It does not lose either, because no test against a classic model that beats it is clear enough.
 
-**At one day ahead that answer is close to a loss.** It depends on a change to the test, described above, that was made on the day of the results. The change was pushed before the first forecast on real prices was saved, so it could not have been chosen for its effect. But with the test as it was before, the transformer loses to HAR on QLIKE at one day (p-value 0.038 after the correction for five tests, against 0.204). Nothing changes at 5 and 22 days. The transformer is also outside the 90% model confidence set at 1 and 5 days, while HAR on QLIKE is in it at every horizon.
+**At one day ahead that answer is close to a loss.** It depends on the cap on the test, described above. The cap was not chosen for its effect here, because no result existed. But with the test as it was before, the transformer loses to HAR on QLIKE at one day (p-value 0.038 after the correction for five tests, against 0.204). Nothing changes at 5 and 22 days. The transformer is also outside the 90% model confidence set at 1 and 5 days, while HAR on QLIKE is in it at every horizon.
 
 **Changing the loss gained more than changing the model at 1 and 5 days.** The transformer has a lower QLIKE than the usual HAR, by 0.024 to 0.039. That alone could pass for a small win of the network. But HAR on QLIKE beats the usual HAR by 0.062, 0.065 and 0.041, with p-values below 0.001, below 0.001 and 0.002. It has the same three inputs and four parameters. At 22 days the two gains are about equal. All of this holds for QLIKE. On squared error, HAR on QLIKE is 3% to 15% worse than the usual one, though not clearly.
 
 **The simpler networks did no worse.** The linear network and the LSTM have a lower mean QLIKE than the transformer at every horizon. The rule does not cover these six tests and they are not corrected, so read them as a hint. Neither network beats HAR on QLIKE clearly at any horizon.
 
-**Scaling GARCH was a mistake.** It was meant to remove a handicap, and it made the forecasts clearly worse. Plain GARCH turned out to forecast too high already, 28% above the squared returns it is made for and 16% above realised variance. The ratio learned in training, 1.37 falling to 1.22, is also above that of the forecast days, 1.10. So scaling adds to the error. The scaled version forecasts 48% too high.
+**Scaling GARCH was a mistake.** It was meant to remove a handicap, and it made the forecasts clearly worse. Plain GARCH turned out to forecast too high already, at one day ahead 28% above the squared returns it is made for and 16% above realised variance. The ratio learned in training, 1.37 falling to 1.22, is also above that of the forecast days, 1.10. So scaling adds to the error. The scaled version forecasts 48% too high at one day.
 
 **Most of the gap at one day comes from 2020.** Without that year the transformer is 0.015 behind HAR on QLIKE at one day and not 0.039, and slightly ahead at 22 days.
 
@@ -90,7 +98,7 @@ The questions about the test, the years, the level of the forecasts and GARCH we
 
 ### Do the checks agree?
 
-The protocol fixed three more runs, with other training days. The table holds the QLIKE of the transformer minus that of HAR on QLIKE, its closest classic rival, with the p-value, and the answer of the rule.
+The protocol fixed three more runs, with other training days. The table holds the QLIKE of the transformer minus that of HAR on QLIKE, the best classic model at 1 and 5 days, with the p-value, and the answer of the rule.
 
 | Run | Trained on | Days | 1 day | 5 days | 22 days |
 | --- | --- | ---: | --- | --- | --- |
@@ -99,11 +107,13 @@ The protocol fixed three more runs, with other training days. The table holds th
 | Expanding, 2,000 | Every day so far, 2,000 or more | 1,622 | +0.016 (0.136), cannot tell | +0.012 (0.160), cannot tell | -0.023 (0.233), cannot tell |
 | Rolling, 2,000 | The last 2,000 days | 1,622 | +0.021 (0.029), **loses** | +0.029 (0.005), **loses** | +0.009 (0.554), cannot tell |
 
-**The transformer wins in none of the twelve cases and loses in four.** The main run stays the main one, so the answer is still "cannot tell". But the doubt that is left is between a tie and a loss, not between a tie and a win.
+**The transformer wins in none of the twelve cases and loses in four.** The main run stays the main one, so the answer is still "cannot tell". At 1 and 5 days, the doubt that is left is between a tie and a loss. The four losses are not four separate pieces of evidence, because the runs share most of their days. The one with 1,000 rolling days at one day ahead is also borderline: on the days that all runs share it becomes "cannot tell".
+
+**At 22 days nothing is settled.** The intervals are wide, and the best classic model changes. In three of the four runs it is EWMA, which fits nothing. The transformer minus EWMA is +0.005 (0.834) in the main run, and +0.037 (0.344) and +0.040 (0.264) in the two runs with 2,000 days.
 
 **More history did not help the transformer clearly.** On the 1,622 days that all runs share, its QLIKE with 2,000 rolling days instead of 1,000 is 0.001 lower at one day, 0.015 higher at 5 days and 0.041 higher at 22. No test was planned for that comparison, so it is only a description.
 
-**HAR on QLIKE beats the usual HAR in all four runs**, by 0.023 to 0.086. The p-value is below 0.05 in eleven of the twelve cases, and 0.073 in the other.
+**HAR on QLIKE beats the usual HAR in all four runs** on QLIKE, by 0.023 to 0.086. The p-value is below 0.05 in eleven of the twelve cases, and 0.073 in the other.
 
 ### Which input matters?
 

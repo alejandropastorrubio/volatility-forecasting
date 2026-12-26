@@ -6,7 +6,7 @@ Made with `uv run python -m volforecast.hindsight results/bitcoin/expanding/fore
 
 ## Does the answer depend on the change to the test?
 
-The Diebold-Mariano test uses at most 12 cosine waves since the day of these results. The change was made on simulated losses, and pushed before the first forecast on real prices was saved. The p-values are for the transformer against `har-qlike`.
+The Diebold-Mariano test uses at most 12 cosine waves since the day of these results. The change was chosen on simulated losses, and pushed before any two models were compared on real prices. The p-values are for the transformer against `har-qlike`.
 
 | Days ahead | Test | p-value | After Holm's correction | Answer |
 | --- | --- | --- | --- | --- |

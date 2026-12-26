@@ -25,9 +25,9 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 | V15c results on Bitcoin, and the hindsight page | worker 1 | worker 3 |
 | V16 results and V17 write-up | worker 1 | WRITEUP-CHECKER |
 
-**Order of events, because it matters for the answer.** The protocol was written first. Its reviewer found five gaps, among them that a clear loss could have been read as evidence of a win. While closing them, the Diebold-Mariano test turned out to reject equal models too often when errors last for months, so it changed too (V22). Both were pushed at 06:51 UTC, and the first forecasts on real prices were saved at 06:55. Only then were two models compared.
+**Order of events, because it matters for the answer.** The protocol was written first. Its reviewer found five gaps, among them that a clear loss could have been read as evidence of a win. While closing them, the Diebold-Mariano test turned out to reject equal models too often when errors last for months, so it changed too (V22). V22 was committed at 06:14 UTC and both were pushed at 06:51. The first run with more than one model on real prices ended at 06:55, and its tables were opened at 07:25. Before that, only EWMA had run on real prices, alone, to test the command.
 
-**Results with numbers.** QLIKE of the transformer minus that of HAR on QLIKE, its closest classic rival. Above zero, the transformer is worse. The p-values are not corrected.
+**Results with numbers.** QLIKE of the transformer minus that of HAR on QLIKE, the best classic model at 1 and 5 days. Above zero, the transformer is worse. The p-values are not corrected.
 
 | Run | 1 day | 5 days | 22 days |
 | --- | --- | --- | --- |
@@ -43,13 +43,13 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 
 **What went wrong, or against what was expected.**
 
-- **The answer at one day depends on V22.** With the test as it was, the transformer loses to HAR on QLIKE at one day. The change was made and pushed before the results, so the answer stands, and `results/bitcoin/expanding/hindsight.md` says it.
+- **The answer at one day depends on V22.** With the test as it was, the transformer loses to HAR on QLIKE at one day. The change was made and pushed before any comparison, so the answer stands, and `results/bitcoin/expanding/hindsight.md` says it.
 - **V20 did harm.** GARCH on the scale of the target is clearly worse than plain GARCH. Plain GARCH already forecast too high, and the ratio learned in training was above that of the forecast days. It stays in the tables, because the protocol had fixed it.
-- **V15a was going to report the autocorrelation of the loss differences** as a warning that the test is unreliable. It does not work: at one day it stays near 0.08 while false rejections go from 6% to 25%. The cap on the waves replaced it.
+- **V15a was going to report the autocorrelation of the loss differences** as a warning that the test is unreliable. It does not work: at one day it stays near 0.08 while false rejections go from 6% to 25% (scratch run). The cap on the waves replaced it.
 
 **Worth knowing next time.**
 
-- The test now uses at most 12 cosine waves. With 2,500 forecasts it rejects equal models 5% to 6% of the time even if errors have an autocorrelation of 0.99, against 40% to 53% for the textbook version at 1 and 5 days. With 1,000 forecasts it still rejects 9% to 10%. The price: it finds a small real gap in 85% of the samples at one day, against 98%. Command: `uv run python -m volforecast.dm_simulation`. This replaces the numbers for that test in the entry of 23 December.
+- The test now uses at most 12 cosine waves. With 2,500 forecasts it rejects equal models 5% to 6% of the time even if errors have an autocorrelation of 0.99. Without the cap it was 17% to 23%, and with the textbook version 17% to 53%. With 1,000 forecasts it still rejects 9% to 10%. The price of the cap: at one day it finds a small real gap in 85% of the samples and not in 91%. Command: `uv run python -m volforecast.dm_simulation`. This replaces the numbers for that test in the entry of 23 December.
 - An expanding window from 2,000 days on repeats the main run on its last days. Only the rolling window changes how much data a model learns from.
 - QLIKE of a HAR has several minima after an extreme day, so its search starts from four points. From one, it ends more than 0.001 above the best in 3.3% of the fits. Command: `uv run pytest -s tests/test_har_qlike.py -k rarely`.
 - Run all models of a window in one command. Five seeds on four cores leave three idle in the second round, unless other models fill the gap.
@@ -65,7 +65,7 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 **Needs Alejandro.**
 
 1. V21: request access to VOLARE and read its terms, or choose a fallback in `docs/data-sources.md`. Until then the answer is about Bitcoin only.
-2. New items for the roadmap. Three candidates, none started: a transformer tuned on the days before the first forecast, a HAR on the log of variance, because the linear network did best at one day on the days since June 2022, and training one network on several assets once V21 is done.
+2. New items for the roadmap. Three candidates, none started: a transformer tuned on the days before the first forecast, a HAR on the log of variance, because the linear network, which reads the log of the variance, had the lowest QLIKE at one day since June 2022 in three of the four runs, and training one network on several assets once V21 is done.
 
 **Still open from 23 December.** Allow `download.pytorch.org` if the 3 GB install of PyTorch in CI should shrink to the CPU build.
 

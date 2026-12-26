@@ -17,10 +17,12 @@ The persistence of the errors is assumed, not measured on real models. When it i
 very high (0.97 a day or more) the textbook test rejects far too often.
 """
 
+import math
+
 import numpy as np
 from scipy import signal, stats
 
-from volforecast.dm import cosine_terms, mean_and_standard_error
+from volforecast.dm import MAX_TERMS, cosine_terms, mean_and_standard_error
 from volforecast.losses import qlike
 from volforecast.types import HORIZONS
 
@@ -65,10 +67,13 @@ def forecast_differences(
     return first - second
 
 
-def rejection_rate(differences: np.ndarray, horizon: int) -> float:
+def rejection_rate(
+    differences: np.ndarray, horizon: int, max_terms: float = MAX_TERMS
+) -> float:
     """Share of columns in which the test in ``volforecast.dm`` rejects."""
-    mean, standard_error = mean_and_standard_error(differences, horizon)
-    critical = stats.t.isf(LEVEL / 2, cosine_terms(len(differences), horizon))
+    mean, standard_error = mean_and_standard_error(differences, horizon, max_terms)
+    terms = cosine_terms(len(differences), horizon, max_terms)
+    critical = stats.t.isf(LEVEL / 2, terms)
     return float((np.abs(mean) > critical * standard_error).mean())
 
 
@@ -133,7 +138,7 @@ def main(samples: int = 5000, seed: int = 20261223) -> None:
     noise = np.sqrt(LEVEL * (1 - LEVEL) / samples)
     print(f"Share of {samples} samples rejected at the {LEVEL:.0%} level, seed {seed}.")
     print(f"A correct test gives {LEVEL:.1%} +- {1.96 * noise:.1%} on the equal rows.")
-    print("Each cell: this project's test / textbook test.\n")
+    print("Each cell: this project's test / without its cap on the waves / textbook.\n")
     print("| Models | Forecasts |", " | ".join(f"{h} d" for h in HORIZONS), "|")
     print("| --- | ---: |" + " ---: |" * len(HORIZONS))
     rng = np.random.default_rng(seed)
@@ -142,9 +147,12 @@ def main(samples: int = 5000, seed: int = 20261223) -> None:
             cells = []
             for horizon in HORIZONS:
                 sample = design(n, horizon, rng)
-                ours = rejection_rate(sample, horizon)
-                textbook = textbook_rejection_rate(sample, horizon)
-                cells.append(f"{ours:.1%} / {textbook:.1%}")
+                rates = (
+                    rejection_rate(sample, horizon),
+                    rejection_rate(sample, horizon, math.inf),
+                    textbook_rejection_rate(sample, horizon),
+                )
+                cells.append(" / ".join(f"{rate:.1%}" for rate in rates))
             print(f"| {name} | {n} |", " | ".join(cells), "|", flush=True)
 
 
