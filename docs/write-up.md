@@ -117,12 +117,21 @@ The protocol fixed three more runs, with other training days. The table holds th
 
 ### Which input matters?
 
-ABLATIONS
+The transformer was trained again without each of its two inputs, on the days and seeds of the main run. The table holds the QLIKE of the full version minus that of the smaller one, so below zero the input helps. The p-value is in brackets, after Holm's correction for the six tests.
+
+| Without | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| The log of the variance | -0.274 (<0.001) | -0.197 (<0.001) | -0.083 (0.161) |
+| The scaled return | +0.004 (0.982) | -0.008 (0.982) | -0.008 (0.982) |
+
+**Past variance does the work.** By the rule of the protocol it helps at 1 and 5 days. At 22 days the gap points the same way and is not clear after the correction.
+
+**The return adds nothing that can be seen here.** In shares, volatility tends to rise more after a fall than after a rise. A model that reads the sign of the return could use that. For Bitcoin, on these days, this transformer gains nothing from it. The return is divided by the square root of the day's variance, so it carries the direction of the move and not its size.
 
 ## Limits
 
 - **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. Data for more assets is the next step.
-- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. So could one trained on many assets at once, which is where networks have the most to gain.
+- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. So could one trained on many assets at once.
 - **Two inputs.** All models see daily numbers only. A network that reads the intraday path directly is a different question.
 - **The measure is an estimate.** Realised variance from 5-minute returns is noisy and carries some noise of the trading itself. All models are judged by the same measure.
 - **The licence of the prices** is not fully clear, as [data sources](data-sources.md) explains, so the repository publishes no prices and no daily series.
@@ -146,6 +155,12 @@ for window in expanding rolling; do
     --network-seeds 5 --models ewma har har-qlike garch garch-scaled linear lstm transformer \
     --since 2022-06-23 --forecasts results/bitcoin/$window/forecasts.csv
 done
+
+# The ablations: about one more hour. The folder matters, or they replace the main tables
+uv run --group neural python -m volforecast.evaluate --data bitcoin --window expanding \
+  --network-seeds 5 --baseline transformer --out results/bitcoin/ablations \
+  --models transformer transformer-no-return transformer-no-variance
+uv run python -m volforecast.verdict results/bitcoin/ablations/pairs.csv --ablations
 
 # The figure, and the questions asked in hindsight
 uv run python -m volforecast.figures results/bitcoin/expanding/pairs.csv \

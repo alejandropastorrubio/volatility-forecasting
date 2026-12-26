@@ -86,10 +86,10 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.
   Needs: V15b, V19, V20 and V22. Files: `results/`.
   Done when: the four runs are published with the commands that repeat them, and the answer follows the rule in the protocol.
-- [ ] **V16. Ablations.** What the transformer gains from each input, as fixed in `docs/protocol.md`.
-  Needs: V15b. Files: `results/ablations.md`.
+- [x] **V16. Ablations.** What the transformer gains from each input, as fixed in `docs/protocol.md`.
+  Needs: V15b. Files: `results/bitcoin/ablations/`.
   Done when: the transformer without each input is compared with the full one, on the same days and seeds.
-- [ ] **V17. Write-up** with figures: question, data, method, results and limits.
+- [x] **V17. Write-up** with figures: question, data, method, results and limits.
   Needs: V15c and V16. Files: `docs/write-up.md`.
 - [x] **V18. Licence.** MIT for the code, by Alejandro's decision of 24 December 2026. The prices keep their own licence.
 - [ ] **V21. More assets.** One asset cannot answer the research question. Needs Alejandro: request access to VOLARE and read its terms, or choose a fallback in `docs/data-sources.md`.

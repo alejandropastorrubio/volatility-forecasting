@@ -23,7 +23,7 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 | The rule of the protocol as code, and the figure | worker 1 | worker 3 |
 | V16 ablations, code | worker 1 | workers 2 and 3 |
 | V15c results on Bitcoin, and the hindsight page | worker 1 | worker 3 |
-| V16 results and V17 write-up | worker 1 | WRITEUP-CHECKER |
+| V16 results and V17 write-up | worker 1 | workers 2 and 3 |
 
 **Order of events, because it matters for the answer.** The protocol was written first. Its reviewer found five gaps, among them that a clear loss could have been read as evidence of a win. While closing them, the Diebold-Mariano test turned out to reject equal models too often when errors last for months, so it changed too (V22). V22 was committed at 06:14 UTC and both were pushed at 06:51. The first run with more than one model on real prices ended at 06:55, and its tables were opened at 07:25. Before that, only EWMA had run on real prices, alone, to test the command.
 
@@ -38,7 +38,7 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 
 - By the rule, the transformer loses at 1 and 5 days in both rolling runs. The other eight cases cannot tell.
 - HAR on QLIKE beats the usual HAR by 0.041 to 0.065 in the main run. Without that decision of Alejandro's, the transformer would have looked better than HAR at every horizon.
-- ABLATION-LINE
+- Without the log of the variance, the transformer's QLIKE is 0.274, 0.197 and 0.083 worse at 1, 5 and 22 days. Without the return it stays the same (gaps below 0.01). Past variance does the work.
 - Cost: the four runs and the ablations took about two and a half hours on four cores.
 
 **What went wrong, or against what was expected.**
