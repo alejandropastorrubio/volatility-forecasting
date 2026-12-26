@@ -13,7 +13,7 @@ The code is in `src/volforecast/types.py`, which checks each table.
 - **Target:** `targets.forward_mean_variance`, the only definition of what is forecast.
 - **Forecast table:** columns `asset`, `date`, `horizon`, `model`, `forecast` and `realised`.
 
-Until V2 is done, everything is built and tested on the simulated prices from V3. Results on simulated prices test the code. They say nothing about markets and never go in the README as findings.
+Everything is built and tested on the simulated prices from V3 first. Results on simulated prices test the code. They say nothing about markets and never go in the README as findings. What the first results on real prices compare, and how they are judged, is fixed in `docs/protocol.md`.
 
 ## Foundations
 
@@ -62,23 +62,31 @@ Until V2 is done, everything is built and tested on the simulated prices from V3
 - [x] **V13. Small transformer** in PyTorch.
   Needs: V12, for the shared inputs and training loop. Files: `src/volforecast/models/transformer.py`.
   Done when: it trains on a CPU within one session, with its size and training time recorded.
+- [ ] **V19. HAR fitted on QLIKE.** Alejandro's decision of 24 December 2026. The same inputs and the same floor as the existing HAR, fitted on the loss of the networks, so that a win on QLIKE cannot come from the loss alone. In the evaluation command it is called `har-qlike`.
+  Needs: V10 and V12. Files: `src/volforecast/models/har_qlike.py`.
+  Done when: it recovers known coefficients from simulated data, and its QLIKE on the days it was fitted on is never above that of the least-squares HAR.
+- [ ] **V20. GARCH on the scale of the target.** GARCH forecasts squared daily returns, which are lower on average than realised variance. This version multiplies the forecast by the ratio of the two means in the training window. Plain GARCH stays. In the evaluation command it is called `garch-scaled`.
+  Needs: V11. Files: `src/volforecast/models/garch_scaled.py`.
+  Done when: on simulated prices with the variance measure multiplied by a known factor, the forecast follows the factor, and a leak test passes.
 
 ## Results
 
 - [x] **V14. Evaluation command.** One command that writes the results table from any set of models.
   Needs: V7, V8, V9 and V10. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on simulated prices and labels the table as simulated.
-- [ ] **V15a. Network seeds and both set statistics.** An option for several network seeds, run in separate processes, with their spread in the results table. The table also reports the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default. The autocorrelation of the loss differences goes in too: the Diebold-Mariano test rejects too often when it is very high.
+- [ ] **V15a. Network seeds, both set statistics and every pair.** An option for several network seeds, run in separate processes. A network's loss on a day is the mean over its seeds, and the table shows the best and the worst seed. The table also reports a 95% confidence interval of each difference, the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default, and the autocorrelation of the loss differences, because the Diebold-Mariano test rejects too often when it is very high. A second file, `pairs.csv`, tests every pair of models.
   Needs: V13 and V14. Files: `src/volforecast/evaluate.py`.
   Done when: a run with three seeds of the transformer on simulated prices shows the spread between seeds, and two runs give the same files.
-- [ ] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source.
+- [ ] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source and both authors, and with the four splits in `splits.py`.
   Needs: V4 and V15a. Files: `src/volforecast/evaluate.py`.
-  Done when: it runs end to end on real prices with EWMA only, so that no comparison is seen before V15c.
-- [ ] **V15c. Results** across horizons (1, 5 and 22 days), assets and periods, with seeds and confidence intervals.
-  Needs: V15b and answers to the questions in the journal of 23 December 2026 on the second HAR and on the training window. Files: `results/`.
-  Fixed before any result, not to be changed after seeing one: the splits in `splits.py`, once the training window is settled, 5-minute realised variance, and the definition of a turbulent day in `evaluate.py`.
-- [ ] **V16. Ablations.** What the transformer gains from each input.
-  Needs: V15c. Files: `results/ablations.md`.
+  Done when: it runs end to end on real prices with EWMA only, so that no comparison is seen before V15c, and git ignores the daily forecasts.
+- [ ] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.
+  Needs: V15b, V19 and V20. Files: `results/`.
+  Done when: the four runs are published with the commands that repeat them, and the answer follows the rule in the protocol.
+- [ ] **V16. Ablations.** What the transformer gains from each input, as fixed in `docs/protocol.md`.
+  Needs: V15b. Files: `results/ablations.md`.
+  Done when: the transformer without each input is compared with the full one, on the same days and seeds.
 - [ ] **V17. Write-up** with figures: question, data, method, results and limits.
-  Needs: V16. Files: `docs/write-up.md`.
-- [ ] **V18. Licence.** Needs Alejandro: choose one. Until then nobody may reuse the code.
+  Needs: V15c and V16. Files: `docs/write-up.md`.
+- [x] **V18. Licence.** MIT for the code, by Alejandro's decision of 24 December 2026. The prices keep their own licence.
+- [ ] **V21. More assets.** One asset cannot answer the research question. Needs Alejandro: request access to VOLARE and read its terms, or choose a fallback in `docs/data-sources.md`.

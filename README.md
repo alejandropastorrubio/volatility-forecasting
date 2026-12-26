@@ -48,8 +48,9 @@ One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitsta
 
 ## Learn more
 
+- [The rules of the comparison](docs/protocol.md), written before any result on real prices
 - [What comes next](ROADMAP.md) and [what was done each day](JOURNAL.md)
 
-The code is under the [MIT licence](LICENSE).
+The code is under the [MIT licence](LICENSE). It does not cover the prices, which keep their own licence and are not in this repository.
 
 Much of the code is written by AI agents on a schedule. One agent builds each piece and a different one checks it: [how they work](docs/workers.md).

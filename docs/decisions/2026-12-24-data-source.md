@@ -1,6 +1,6 @@
 # Use the Bitstamp prices
 
-Status: pending
+Status: applied on 2026-12-26
 Date: 2026-12-24
 Resolves: question 1 of the journal entry of 23 December 2026 on the data source, and the data half of V15b and V15c
 
