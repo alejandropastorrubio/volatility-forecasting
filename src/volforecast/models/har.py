@@ -59,7 +59,7 @@ class HAR:
         for horizon in HORIZONS:
             target = forward_mean_variance(variance, horizon)
             known = features["monthly"].notna() & target.notna()
-            coefficients[horizon], floors[horizon] = _least_squares(
+            coefficients[horizon], floors[horizon] = self._estimate(
                 features[known].to_numpy(), target[known].to_numpy()
             )
         columns = ["intercept", *WINDOWS]
@@ -80,16 +80,18 @@ class HAR:
         intercept, *slopes = self.coefficients.loc[horizon]
         return float(max(intercept + today @ slopes, self.floors[horizon]))
 
+    def _estimate(
+        self, features: np.ndarray, target: np.ndarray
+    ) -> tuple[np.ndarray, float]:
+        """Return the intercept and slopes, and the smallest positive target."""
+        if len(target) <= features.shape[1] + 1:
+            raise ValueError("the history is too short to fit every horizon")
+        positive = target[target > 0]
+        if not len(positive):
+            raise ValueError("the history has no target above zero")
+        coefficients, *_ = np.linalg.lstsq(with_intercept(features), target)
+        return coefficients, float(positive.min())
 
-def _least_squares(
-    features: np.ndarray, target: np.ndarray
-) -> tuple[np.ndarray, float]:
-    """Return the intercept and slopes, and the smallest positive target."""
-    if len(target) <= features.shape[1] + 1:
-        raise ValueError("the history is too short to fit every horizon")
-    positive = target[target > 0]
-    if not len(positive):
-        raise ValueError("the history has no target above zero")
-    design = np.column_stack([np.ones(len(target)), features])
-    coefficients, *_ = np.linalg.lstsq(design, target)
-    return coefficients, float(positive.min())
+
+def with_intercept(features: np.ndarray) -> np.ndarray:
+    return np.column_stack([np.ones(len(features)), features])
