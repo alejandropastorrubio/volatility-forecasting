@@ -25,9 +25,21 @@ One asset on one exchange cannot say more than that. See [data sources](data-sou
 | `linear`, `lstm` | Networks on the same inputs as the transformer | QLIKE |
 | `transformer` | The model in question | QLIKE |
 
-`garch-scaled` is there because daily returns and realised variance are not on the same scale: on these prices, mean realised variance is 21% above the mean squared daily return, and 37% above it in the first 1,000 days. Without it, plain GARCH would start with a handicap. That gap was measured before this file was written, and involves no forecast.
+`garch-scaled` is there because daily returns and realised variance are not on the same scale: on these prices, mean realised variance is 21% above the mean squared daily return, and 37% above it in the first 1,000 days. Without it, plain GARCH would start with a handicap. The gap involves no forecast, and this command measures it:
 
-The sizes and training settings of the networks are the ones in the code. They were set on simulated prices, and none is tuned on real ones.
+```bash
+uv run python -c "
+import numpy as np
+from volforecast.download import SAMPLE_START, daily_prices, load_btcusd
+from volforecast.realised import realised_variance
+minutes = load_btcusd()[0][SAMPLE_START:]
+prices = daily_prices(minutes)
+squared = np.log(prices['close'] / prices['open']) ** 2
+variance = realised_variance(minutes, 5)
+print(variance.mean() / squared.mean(), variance[:1000].mean() / squared[:1000].mean())"
+```
+
+The sizes and training settings of the networks are the ones in the code at commit b01c893. They were set on simulated prices, and none is tuned on real ones.
 
 ## Splits
 
@@ -38,7 +50,9 @@ The sizes and training settings of the networks are the ones in the code. They w
 | `expanding-2000` | Every day so far | 2,000 | Check |
 | `rolling-2000` | The last 2,000 days | 2,000 | Check |
 
-Every model is fitted again every 66 days. All four runs are reported whatever they show, and the main one stays the main one. Runs are compared with each other only on the days they share.
+Every model is fitted again every 66 days. All four runs are reported whatever they show, and the main one stays the main one.
+
+Runs that start on different days are compared only on the days they share. For that, the two runs with 1,000 days get one more table each, over the days from the first forecast of the 2,000-day runs on. It covers all days and is not split into calm and turbulent, because each run sets the limit between the two from its own days.
 
 From day 2,000 on, the two expanding runs train on the same history apart from the dates of the refits. So `expanding-2000` mostly repeats the main result on its last days. The check that changes the amount of training data is `rolling-2000` against `rolling`.
 
@@ -46,10 +60,16 @@ From day 2,000 on, the two expanding runs train on the same history apart from t
 
 Each network runs with five seeds, 0 to 4. Its loss on a day is the mean loss of the five, which is what one training run gives on average. The forecasts are not averaged: that would be another model. The tables also show the best and the worst seed.
 
+## Nothing is dropped
+
+Every seed, refit and day counts. A seed that trains badly stays in. So does a GARCH fit whose search stops early: the code keeps the best parameters found, and the results say how many times that happened. If a run fails because of an error in the code, the error is fixed, every run it affects starts again and the journal says so.
+
 ## Losses, tests and periods
 
 - QLIKE decides. MSE is reported next to it. A few extreme days dominate MSE, so it says less here.
-- Every pair of models is compared with the Diebold-Mariano test in `dm.py`, with a 95% confidence interval for the difference. The model confidence set is at 90%, with both statistics.
+- Every pair of models is compared with the Diebold-Mariano test in `dm.py`, with a 95% confidence interval for the difference. There are 28 pairs in each table and their p-values are not corrected. Only the rule below decides.
+- The test uses at most 12 cosine waves for the standard error. On simulated losses, the earlier version rejected equal models up to a quarter of the time when forecast errors lasted for months. The change (V22 in the roadmap) was made before any result on real prices.
+- The model confidence set is at 90%, with both statistics. It does not decide the answer.
 - Results are split into calm and turbulent days, as `evaluate.py` defines them.
 
 ## How the answer is decided
@@ -60,11 +80,11 @@ At each horizon, in the main run, over all days:
 - **It loses** if at least one classic model has a lower mean QLIKE and the test against that model rejects at the 5% level, after a Holm correction for five tests.
 - **Otherwise the data cannot tell**, and the write-up says that.
 
-There are three horizons, so one win in three is weak evidence. The largest p-value of each horizon is also reported after a Holm correction for three.
+There are three horizons, so one win in three is weak evidence. The evidence for a win at a horizon is the largest of the five p-values, and it counts as 1 if any classic model has a lower mean QLIKE. It is also reported after a Holm correction for three horizons.
 
 ## Ablations
 
-The transformer reads two inputs per day: the log of the variance and the scaled return. In the main run it is trained again without each one, with the same five seeds, and compared with the full version by the same test on QLIKE.
+The transformer reads two inputs per day: the log of the variance and the scaled return. In the main run it is trained again without each one, with the same five seeds, and compared with the full version by the same test on QLIKE. An input helps at a horizon if the full version has the lower mean QLIKE and the test rejects at the 5% level after a Holm correction for the six tests, two inputs at three horizons.
 
 ## What is published
 

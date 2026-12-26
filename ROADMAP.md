@@ -47,6 +47,9 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V9. Model confidence set.**
   Needs: V1. Files: `src/volforecast/mcs.py`.
   Done when: in a simulation it keeps the best model about as often as its stated level.
+- [ ] **V22. Diebold-Mariano test under persistent errors.** With errors that last for months, the test rejected equal models up to a quarter of the time. Cap the cosine waves behind its standard error.
+  Needs: V8. Files: `src/volforecast/dm.py`, `src/volforecast/dm_simulation.py`.
+  Done when: with 2,500 forecasts it rejects about 5% of the time even if errors have an autocorrelation of 0.99, and the cost in power is stated.
 
 ## Models
 
@@ -74,14 +77,14 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V14. Evaluation command.** One command that writes the results table from any set of models.
   Needs: V7, V8, V9 and V10. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on simulated prices and labels the table as simulated.
-- [ ] **V15a. Network seeds, both set statistics and every pair.** An option for several network seeds, run in separate processes. A network's loss on a day is the mean over its seeds, and the table shows the best and the worst seed. The table also reports a 95% confidence interval of each difference, the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default, and the autocorrelation of the loss differences, because the Diebold-Mariano test rejects too often when it is very high. A second file, `pairs.csv`, tests every pair of models.
+- [ ] **V15a. Network seeds, both set statistics and every pair.** An option for several network seeds, run in separate processes. A network's loss on a day is the mean over its seeds, and the table shows the best and the worst seed. The table also reports a 95% confidence interval of each difference and the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default. A second file, `pairs.csv`, tests every pair of models.
   Needs: V13 and V14. Files: `src/volforecast/evaluate.py`.
   Done when: a run with three seeds of the transformer on simulated prices shows the spread between seeds, and two runs give the same files.
 - [ ] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source and both authors, and with the four splits in `splits.py`.
   Needs: V4 and V15a. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on real prices with EWMA only, so that no comparison is seen before V15c, and git ignores the daily forecasts.
 - [ ] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.
-  Needs: V15b, V19 and V20. Files: `results/`.
+  Needs: V15b, V19, V20 and V22. Files: `results/`.
   Done when: the four runs are published with the commands that repeat them, and the answer follows the rule in the protocol.
 - [ ] **V16. Ablations.** What the transformer gains from each input, as fixed in `docs/protocol.md`.
   Needs: V15b. Files: `results/ablations.md`.
