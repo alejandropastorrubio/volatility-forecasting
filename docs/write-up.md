@@ -6,7 +6,7 @@
 
 ## The question
 
-Volatility is how much a price moves, up or down. Risk limits, option prices and position sizes all depend on a forecast of it. Formulas with two to four parameters have done that job well for decades. It is often claimed that neural networks do it better.
+Volatility is how much a price moves, up or down. Risk limits, option prices and position sizes all depend on a forecast of it. Formulas with one to four parameters have done that job well for decades. It is often claimed that neural networks do it better.
 
 Three mistakes make such a claim easy to get by accident: the model sees a little of the future, the rivals are weak, or luck is taken for skill. This project is built around avoiding them. The comparison was [written down](protocol.md) and committed before any two models were compared on real prices.
 
@@ -56,7 +56,7 @@ The networks read two numbers per day: the log of the variance, and the daily re
 | This project, until the day of the results | 23% | 91% |
 | This project, as used here | 5% | 85% |
 
-The last step was a [cap on one setting](../src/volforecast/dm.py). It was chosen on simulated losses, and pushed to GitHub before any two models were compared on real prices. The command is `uv run python -m volforecast.dm_simulation`.
+The last step was a [cap on one setting](../src/volforecast/dm.py). It was chosen on simulated losses, and pushed to GitHub before any two models were compared on real prices. The 5% is for 2,500 days. With 1,000 it is 10%, so in the two runs below with 1,622 days the test may still reject somewhat too often. The command is `uv run python -m volforecast.dm_simulation`.
 
 **The rule.** At each horizon the transformer wins if it beats all five classic models and each test rejects equality at the 5% level. It loses if one of them beats it, after a correction for five tests. Otherwise the data cannot tell.
 
@@ -78,13 +78,15 @@ The table holds the QLIKE of the transformer minus that of each rival. Below zer
 
 To give the numbers a scale: a forecast that is always a third too high costs 0.038 more than an exact one.
 
-**The answer by the rule is "the data cannot tell" at all three horizons.** The transformer does not win, because HAR on QLIKE has the lower mean each time. At 22 days EWMA does too, by as little. It does not lose either, because no test against a classic model that beats it is clear enough.
+**The answer by the rule is "the data cannot tell" at all three horizons.** The transformer does not win, because HAR on QLIKE has the lower mean each time. At 22 days EWMA does too, by as little. It does not lose either, because no test against a classic model that beats it is clear enough. The evidence for a win, as the protocol defines it, is a p-value of 1 at every horizon, before and after the correction for three horizons.
 
 **At one day ahead that answer is close to a loss.** It depends on the cap on the test, described above. The cap was not chosen for its effect here, because no result existed. But with the test as it was before, the transformer loses to HAR on QLIKE at one day (p-value 0.038 after the correction for five tests, against 0.204). Nothing changes at 5 and 22 days. The transformer is also outside the 90% model confidence set at 1 and 5 days, while HAR on QLIKE is in it at every horizon.
 
 **Changing the loss gained more than changing the model at 1 and 5 days.** The transformer has a lower QLIKE than the usual HAR, by 0.024 to 0.039. That alone could pass for a small win of the network. But HAR on QLIKE beats the usual HAR by 0.062, 0.065 and 0.041, with p-values below 0.001, below 0.001 and 0.002. It has the same three inputs and four parameters. At 22 days the two gains are about equal. All of this holds for QLIKE. On squared error, HAR on QLIKE is 3% to 15% worse than the usual one, though not clearly.
 
-**The simpler networks did no worse.** The linear network and the LSTM have a lower mean QLIKE than the transformer at every horizon. The rule does not cover these six tests and they are not corrected, so read them as a hint. Neither network beats HAR on QLIKE clearly at any horizon.
+**The simpler networks did no worse.** The linear network and the LSTM have a lower mean QLIKE than the transformer at every horizon. The rule does not cover these six tests and they are not corrected, so read them as a hint. In this run, neither of them beats HAR on QLIKE clearly at any horizon.
+
+**Calm and turbulent days.** On calm days the transformer is behind HAR on QLIKE by 0.035 (0.087), 0.033 (0.048) and 0.013 (0.575) at 1, 5 and 22 days. On turbulent days it is behind by 0.051 (0.140) and 0.005 (0.843) at 1 and 5 days, and ahead by 0.020 (0.618) at 22. So it is not clearly better in either kind of period. These p-values are not corrected.
 
 **Scaling GARCH was a mistake.** It was meant to remove a handicap, and it made the forecasts clearly worse. Plain GARCH turned out to forecast too high already, at one day ahead 28% above the squared returns it is made for and 16% above realised variance. The ratio learned in training, 1.37 falling to 1.22, is also above that of the forecast days, 1.10. So scaling adds to the error. The scaled version forecasts 48% too high at one day.
 
@@ -98,7 +100,7 @@ The questions about the test, the years, the level of the forecasts and GARCH we
 
 ### Do the checks agree?
 
-The protocol fixed three more runs, with other training days. The table holds the QLIKE of the transformer minus that of HAR on QLIKE, the best classic model at 1 and 5 days, with the p-value, and the answer of the rule.
+The protocol fixed three more runs, with other training days. The table holds the QLIKE of the transformer minus that of HAR on QLIKE, the best classic model at 1 and 5 days in the main run, with the p-value, and the answer of the rule.
 
 | Run | Trained on | Days | 1 day | 5 days | 22 days |
 | --- | --- | ---: | --- | --- | --- |
@@ -115,6 +117,8 @@ The protocol fixed three more runs, with other training days. The table holds th
 
 **HAR on QLIKE beats the usual HAR in all four runs** on QLIKE, by 0.023 to 0.086. The p-value is below 0.05 in eleven of the twelve cases, and 0.073 in the other.
 
+**The simplest network is the one to watch.** In both runs with 2,000 days the linear network beats HAR on QLIKE at one day ahead, by 0.043 (0.001) and 0.037 (0.005). With the last 1,000 days it is behind instead, by 0.043 (0.076). It has 399 weights on the logs of past variance and the returns, and no layers. The rule does not cover these tests and they are not corrected.
+
 ### Which input matters?
 
 The transformer was trained again without each of its two inputs, on the days and seeds of the main run. The table holds the QLIKE of the full version minus that of the smaller one, so below zero the input helps. The p-value is in brackets, after Holm's correction for the six tests.
@@ -126,7 +130,7 @@ The transformer was trained again without each of its two inputs, on the days an
 
 **Past variance does the work.** By the rule of the protocol it helps at 1 and 5 days. At 22 days the gap points the same way and is not clear after the correction.
 
-**The return adds nothing that can be seen here.** In shares, volatility tends to rise more after a fall than after a rise. A model that reads the sign of the return could use that. For Bitcoin, on these days, this transformer gains nothing from it. The return is divided by the square root of the day's variance, so it carries the direction of the move and not its size.
+**The return adds nothing that can be seen here.** In shares, volatility tends to rise more after a fall than after a rise. A model that reads the sign of the return could use that. For Bitcoin, on these days, this transformer shows no gain from it. The return is divided by the square root of the day's variance, so it carries the direction of the move and not its size.
 
 ## Limits
 

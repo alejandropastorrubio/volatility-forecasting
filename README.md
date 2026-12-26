@@ -34,7 +34,9 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and then:
 ```bash
 uv run pytest                            # tests
 uv run python -m volforecast.evaluate    # compares the formulas on simulated prices
-uv run python -m volforecast.evaluate --data bitcoin   # the same on Bitcoin (downloads 150 MB)
+
+# the same on Bitcoin (downloads 150 MB)
+uv run python -m volforecast.evaluate --data bitcoin --out results/bitcoin/formulas
 ```
 
 Results on simulated prices only show that the code works. They say nothing about real markets.
