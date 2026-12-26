@@ -83,7 +83,7 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source and both authors, and with the four splits in `splits.py`.
   Needs: V4 and V15a. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on real prices with EWMA only, so that no comparison is seen before V15c, and git ignores the daily forecasts.
-- [ ] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.
+- [x] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.
   Needs: V15b, V19, V20 and V22. Files: `results/`.
   Done when: the four runs are published with the commands that repeat them, and the answer follows the rule in the protocol.
 - [ ] **V16. Ablations.** What the transformer gains from each input, as fixed in `docs/protocol.md`.

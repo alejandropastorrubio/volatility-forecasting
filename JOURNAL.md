@@ -2,6 +2,73 @@
 
 Newest first. One entry per run of the daily agent.
 
+## 2026-12-26: first results on Bitcoin
+
+Second run, with three workers. The four decisions of 24 December are applied, and the comparison ran on real prices for the first time.
+
+**The answer.** By the rule fixed in `docs/protocol.md`, the data cannot tell the transformer from the classic models at 1, 5 or 22 days ahead. It wins in none of the four runs. [The write-up](docs/write-up.md) has the full story.
+
+**Decisions applied.** All four files of 24 December: data source, fair HAR, licence and training window. Each one now says so.
+
+**What changed.** Every piece was checked by a worker other than its author, with cases of their own.
+
+| Piece | Built by | Checked by |
+| --- | --- | --- |
+| Decisions, 2,000-day splits, protocol | worker 1 | worker 3 |
+| V19 HAR fitted on QLIKE | worker 3 | worker 1 |
+| V20 GARCH on the scale of the target | worker 1 | worker 3 |
+| V22 Diebold-Mariano test under persistent errors | worker 1 | worker 3 |
+| V15a network seeds, both set statistics, every pair | worker 2 | worker 3 |
+| V15b real prices and shared days | worker 2 | worker 3 |
+| The rule of the protocol as code, and the figure | worker 1 | worker 3 |
+| V16 ablations, code | worker 1 | workers 2 and 3 |
+| V15c results on Bitcoin, and the hindsight page | worker 1 | worker 3 |
+| V16 results and V17 write-up | worker 1 | WRITEUP-CHECKER |
+
+**Order of events, because it matters for the answer.** The protocol was written first. Its reviewer found five gaps, among them that a clear loss could have been read as evidence of a win. While closing them, the Diebold-Mariano test turned out to reject equal models too often when errors last for months, so it changed too (V22). Both were pushed at 06:51 UTC, and the first forecasts on real prices were saved at 06:55. Only then were two models compared.
+
+**Results with numbers.** QLIKE of the transformer minus that of HAR on QLIKE, its closest classic rival. Above zero, the transformer is worse. The p-values are not corrected.
+
+| Run | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| Main: every day so far, from 1,000 on | +0.039 (0.068) | +0.026 (0.077) | +0.005 (0.765) |
+| The last 1,000 days | +0.061 (0.010) | +0.046 (0.006) | +0.016 (0.228) |
+| Every day so far, from 2,000 on | +0.016 (0.136) | +0.012 (0.160) | -0.023 (0.233) |
+| The last 2,000 days | +0.021 (0.029) | +0.029 (0.005) | +0.009 (0.554) |
+
+- By the rule, the transformer loses at 1 and 5 days in both rolling runs. The other eight cases cannot tell.
+- HAR on QLIKE beats the usual HAR by 0.041 to 0.065 in the main run. Without that decision of Alejandro's, the transformer would have looked better than HAR at every horizon.
+- ABLATION-LINE
+- Cost: the four runs and the ablations took about two and a half hours on four cores.
+
+**What went wrong, or against what was expected.**
+
+- **The answer at one day depends on V22.** With the test as it was, the transformer loses to HAR on QLIKE at one day. The change was made and pushed before the results, so the answer stands, and `results/bitcoin/expanding/hindsight.md` says it.
+- **V20 did harm.** GARCH on the scale of the target is clearly worse than plain GARCH. Plain GARCH already forecast too high, and the ratio learned in training was above that of the forecast days. It stays in the tables, because the protocol had fixed it.
+- **V15a was going to report the autocorrelation of the loss differences** as a warning that the test is unreliable. It does not work: at one day it stays near 0.08 while false rejections go from 6% to 25%. The cap on the waves replaced it.
+
+**Worth knowing next time.**
+
+- The test now uses at most 12 cosine waves. With 2,500 forecasts it rejects equal models 5% to 6% of the time even if errors have an autocorrelation of 0.99, against 40% to 53% for the textbook version at 1 and 5 days. With 1,000 forecasts it still rejects 9% to 10%. The price: it finds a small real gap in 85% of the samples at one day, against 98%. Command: `uv run python -m volforecast.dm_simulation`. This replaces the numbers for that test in the entry of 23 December.
+- An expanding window from 2,000 days on repeats the main run on its last days. Only the rolling window changes how much data a model learns from.
+- QLIKE of a HAR has several minima after an extreme day, so its search starts from four points. From one, it ends more than 0.001 above the best in 3.3% of the fits. Command: `uv run pytest -s tests/test_har_qlike.py -k rarely`.
+- Run all models of a window in one command. Five seeds on four cores leave three idle in the second round, unless other models fill the gap.
+- `forecasts.csv` is written when all models have finished, so one failure loses the training of the others.
+- Stopping the evaluation with `kill` leaves its processes running. Ctrl-C ends them.
+
+**New dependency.** matplotlib, in the development group, for the figures that V17 asks for.
+
+**Not verified.** The papers behind the methods were not read. The networks were not trained on another kind of machine, where the last digits can differ. Nothing here says how the models compare on shares or currencies.
+
+**Next.** The roadmap has no item left that can start without Alejandro. V21, more assets, is the one that matters: one asset cannot answer the question.
+
+**Needs Alejandro.**
+
+1. V21: request access to VOLARE and read its terms, or choose a fallback in `docs/data-sources.md`. Until then the answer is about Bitcoin only.
+2. New items for the roadmap. Three candidates, none started: a transformer tuned on the days before the first forecast, a HAR on the log of variance, because the linear network did best at one day on the days since June 2022, and training one network on several assets once V21 is done.
+
+**Still open from 23 December.** Allow `download.pytorch.org` if the 3 GB install of PyTorch in CI should shrink to the CPU build.
+
 ## 2026-12-23: data source and download script, waiting for Alejandro
 
 Second pull request of the same run. Both pieces were built by worker 2 and checked by worker 1. They are apart from the rest because part of the licence chain could not be verified. Only Alejandro merges this pull request, so if this text is on `main`, he has accepted the source.
