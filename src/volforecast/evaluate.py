@@ -3,7 +3,8 @@
     uv run python -m volforecast.evaluate --models ewma har garch
 
 runs the models over the walk-forward splits on simulated prices and writes
-four files:
+four files. With ``--data bitcoin`` it does so on the prices that
+``volforecast.download`` fetches. The files are:
 
 - ``forecasts.csv``: every forecast, with one set per seed of a network. It holds
   the realised variance of each day, so git ignores it.
@@ -23,6 +24,11 @@ another model.
 
 Training takes most of the time. To make the tables again without it, repeat the
 command with ``--forecasts`` and the files saved before.
+
+Runs that start on different days can only be compared on the days they share.
+``--since`` makes the tables from the forecasts made on a day or later. They
+cover all those days together, because the limit between calm and turbulent days
+depends on the days of each run.
 """
 
 import argparse
@@ -32,6 +38,7 @@ import itertools
 import os
 import shlex
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
 from functools import partial
 from pathlib import Path
 
@@ -40,6 +47,7 @@ import pandas as pd
 from scipy import stats
 
 from volforecast.dm import diebold_mariano
+from volforecast.download import SAMPLE_START, daily_prices, load_btcusd
 from volforecast.losses import qlike, squared_error
 from volforecast.mcs import model_confidence_set
 from volforecast.models.ewma import EWMA
@@ -47,9 +55,10 @@ from volforecast.models.garch import GARCH
 from volforecast.models.garch_scaled import ScaledGARCH
 from volforecast.models.har import HAR
 from volforecast.models.har_qlike import HARQLIKE
-from volforecast.runs import Builders, check_run, make_run, read_run
+from volforecast.realised import realised_variance
+from volforecast.runs import Builders, check_run, forecast_days, make_run, read_run
 from volforecast.simulate import simulate_market
-from volforecast.splits import EXPANDING, ROLLING
+from volforecast.splits import EXPANDING, EXPANDING_2000, ROLLING, ROLLING_2000
 from volforecast.types import Forecaster, make_history
 
 CLASSIC_MODELS: dict[str, Callable[[], Forecaster]] = {
@@ -90,7 +99,12 @@ def model_builders(names: Sequence[str], network_seeds: int) -> Builders:
     }
 
 
-SPLITS = {"expanding": EXPANDING, "rolling": ROLLING}
+SPLITS = {
+    "expanding": EXPANDING,
+    "rolling": ROLLING,
+    "expanding-2000": EXPANDING_2000,
+    "rolling-2000": ROLLING_2000,
+}
 LOSSES = {"qlike": qlike, "mse": squared_error}
 PERIODS = ("all", "calm", "turbulent")
 
@@ -102,10 +116,35 @@ highest variance. Chosen before any result existed."""
 CONFIDENCE = 0.95
 """Level of the interval around each difference."""
 
+
+def _day(day: pd.Timestamp) -> str:
+    return f"{day.day} {day:%B %Y}"
+
+
+DATA_NOTES = {
+    "simulated": "**Simulated prices.** These numbers test the code. They say nothing "
+    "about markets.",
+    "bitcoin": "One-minute BTC/USD prices from the Bitstamp exchange, from "
+    f"{_day(SAMPLE_START)} on. Up to 7 January 2025 they come from "
+    '"Zielak (mczielinski), Bitcoin Historical Data, Kaggle", under '
+    "[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and after that "
+    'from "Bitstamp BTC/USD minute data, '
+    'github.com/ff137/bitstamp-btcusd-minute-data", under '
+    "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This repository does "
+    "not hold them. The variance of a day, from midnight to midnight UTC, comes from "
+    "its 5-minute returns. This is one asset on one exchange, so it says nothing "
+    "about other markets.",
+}
+"""What a reader must know about each kind of data, with its attribution."""
+
+SIMULATED_DEFAULTS = {"assets": 2, "days": 2500, "seed": 0}
+
 RESULT_COLUMNS = (
     "data",
     "window",
     "asset",
+    "first_day",
+    "last_day",
     "horizon",
     "period",
     "loss",
@@ -127,6 +166,8 @@ PAIR_COLUMNS = (
     "data",
     "window",
     "asset",
+    "first_day",
+    "last_day",
     "horizon",
     "period",
     "loss",
@@ -152,6 +193,13 @@ def simulated_histories(
     return histories
 
 
+def bitcoin_histories() -> dict[str, pd.DataFrame]:
+    """BTC/USD with realised variance from 5-minute returns, downloaded if needed."""
+    minutes = load_btcusd()[0][SAMPLE_START:]
+    history = make_history(daily_prices(minutes), realised_variance(minutes, every=5))
+    return {"BTC/USD": history}
+
+
 def turbulent_days(history: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.Series:
     """Say which of ``dates`` are turbulent, judging by the month up to each one.
 
@@ -167,9 +215,14 @@ def turbulent_days(history: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.Series:
 
 
 def compare(
-    run: pd.DataFrame, turbulent: Mapping[str, pd.Series], baseline: str = "har"
+    run: pd.DataFrame,
+    turbulent: Mapping[str, pd.Series] | None,
+    baseline: str = "har",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build the results table and the table of pairs from one run.
+
+    ``turbulent`` marks the turbulent days of each asset. Without it, the tables
+    only cover all days together.
 
     In the results, ``difference`` is the mean loss minus that of ``baseline``:
     below zero, the model is better. ``dm_p_value`` tests that difference,
@@ -198,11 +251,11 @@ def compare(
         if set(table) != set(seeds) or table.isna().any(axis=None):
             raise ValueError("every model and seed must forecast on the same days")
         realised = group.groupby("date")["realised"].first()
-        is_turbulent = turbulent[asset].loc[table.index].to_numpy(dtype=bool)
-        everything = np.full(len(table), True)
-        members = dict(
-            zip(PERIODS, (everything, ~is_turbulent, is_turbulent), strict=True)
-        )
+        labels.update(first_day=table.index[0], last_day=table.index[-1])
+        members = {"all": np.full(len(table), True)}
+        if turbulent is not None:
+            is_turbulent = turbulent[asset].loc[table.index].to_numpy(dtype=bool)
+            members |= {"calm": ~is_turbulent, "turbulent": is_turbulent}
         for period, inside in members.items():
             if not inside.any():
                 raise ValueError(f"{asset} has no {period} days")
@@ -220,7 +273,11 @@ def compare(
     results = pd.concat(all_results, ignore_index=True)
     results = results.join(of_models, on=["asset", "model"])
     pairs = pd.concat(all_pairs, ignore_index=True)
-    return results[list(RESULT_COLUMNS)], pairs[list(PAIR_COLUMNS)]
+    # A model alone has no pairs and no difference, but the columns stay.
+    return (
+        results.reindex(columns=list(RESULT_COLUMNS)),
+        pairs.reindex(columns=list(PAIR_COLUMNS)),
+    )
 
 
 def _test_period(
@@ -289,15 +346,16 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
     of_assets = results.groupby(["model", "asset"])["warnings"].first()
     warned = of_assets.groupby("model").sum().loc[lambda count: count > 0]
     counts = [f"{count} from {model}" for model, count in warned.items()]
-    lines = [f"# Results on {data} data, {window} window", ""]
-    if data == "simulated":
-        lines += [
-            "**Simulated prices.** These numbers test the code. They say nothing "
-            "about markets.",
-            "",
-        ]
-    lines += [
+    first, last = results["first_day"].min(), results["last_day"].max()
+    split = "turbulent" in set(results["period"])
+    lines = [
+        f"# Results on {data} data, {window} window",
+        "",
+        DATA_NOTES[data],
+        "",
         f"Made with `{command}`.",
+        "",
+        f"The forecasts were made from {_day(first)} to {_day(last)}.",
         "",
         f"Each cell is the mean loss minus that of `{baseline}`, so below zero is "
         "better. For MSE it is a percentage of the baseline's loss. The p-value of "
@@ -312,9 +370,14 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
         "The column of seeds shows the difference for the best seed and for the "
         "worst, over all days. It is empty for a model with one seed or none.",
         "",
-        f"Turbulent days are the {TURBULENT_SHARE:.0%} with the highest variance "
-        "over the month up to the day of the forecast.",
-        "",
+    ]
+    if split:
+        lines += [
+            f"Turbulent days are the {TURBULENT_SHARE:.0%} with the highest variance "
+            "over the month up to the day of the forecast.",
+            "",
+        ]
+    lines += [
         "The last column says whether the model is in the 90% model confidence set "
         "over all days, first with the statistic `max` and then with `range`. A "
         "very noisy model can keep a worse one in the first set. The second leaves "
@@ -334,8 +397,11 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
             f"All ({days['all']} days)",
             f"{CONFIDENCE:.0%} interval",
             "Best and worst seed",
-            f"Calm ({days['calm']} days)",
-            f"Turbulent ({days['turbulent']} days)",
+            *(
+                f"{name.capitalize()} ({days[name]} days)"
+                for name in PERIODS[1:]
+                if split
+            ),
             "In the 90% set",
         ]
         lines += [
@@ -370,7 +436,7 @@ def _cells(by_period: pd.DataFrame, loss: str, is_baseline: bool) -> list[str]:
         show(everything[end], everything) for end in ("ci_low", "ci_high")
     )
     if is_baseline:
-        differences = dict.fromkeys(PERIODS, "baseline")
+        differences = dict.fromkeys(differences, "baseline")
         interval = ""
     seeds = ""
     if everything["seeds"] > 1:
@@ -381,14 +447,7 @@ def _cells(by_period: pd.DataFrame, loss: str, is_baseline: bool) -> list[str]:
         "yes" if everything[f"mcs_{statistic}_p_value"] >= 0.10 else "no"
         for statistic in ("max", "range")
     )
-    return [
-        differences["all"],
-        interval,
-        seeds,
-        differences["calm"],
-        differences["turbulent"],
-        in_sets,
-    ]
+    return [differences.pop("all"), interval, seeds, *differences.values(), in_sets]
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
@@ -403,13 +462,24 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--network-seeds", type=int, default=1, help="times each network is trained"
     )
-    parser.add_argument("--data", choices=["simulated"], default="simulated")
+    parser.add_argument("--data", choices=DATA_NOTES, default="simulated")
     parser.add_argument("--window", choices=SPLITS, default="expanding")
-    parser.add_argument("--assets", type=int, default=2, help="simulated assets")
-    parser.add_argument("--days", type=int, default=2500, help="days per asset")
     parser.add_argument(
-        "--seed", type=int, default=0, help="of the first simulated asset"
+        "--since",
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="judge only the forecasts made on this day or later, all days together",
     )
+    only_simulated = parser.add_argument_group("simulated prices")
+    for name, text in (
+        ("assets", "simulated assets"),
+        ("days", "days per asset"),
+        ("seed", "of the first simulated asset"),
+    ):
+        default = SIMULATED_DEFAULTS[name]
+        only_simulated.add_argument(
+            f"--{name}", type=int, help=f"{text}, {default} by default"
+        )
     parser.add_argument(
         "--processes",
         type=int,
@@ -423,48 +493,74 @@ def main(arguments: Sequence[str] | None = None) -> None:
         metavar="FILE",
         help="use the forecasts in these files instead of running the models",
     )
-    parser.add_argument("--out", type=Path, default=Path("results/simulated"))
+    parser.add_argument(
+        "--out", type=Path, help="folder, results/<data>/<window> by default"
+    )
     options = parser.parse_args(arguments)
+    for name, default in SIMULATED_DEFAULTS.items():
+        if options.data == "simulated":
+            if getattr(options, name) is None:
+                setattr(options, name, default)
+        elif getattr(options, name) is not None:
+            parser.error(f"--{name} is only for simulated prices")
     if options.baseline not in options.models:
         parser.error(f"add the baseline {options.baseline} to --models")
     for name in ("assets", "network_seeds", "processes"):
-        if getattr(options, name) < 1:
+        value = getattr(options, name)
+        if value is not None and value < 1:
             parser.error(f"--{name.replace('_', '-')} must be one or more")
     has_networks = not NETWORKS.keys().isdisjoint(options.models)
     if has_networks and not options.forecasts:
         if importlib.util.find_spec("torch") is None:
             parser.error("the neural models need PyTorch: use uv run --group neural")
 
-    histories = simulated_histories(options.assets, options.days, options.seed)
+    if options.data == "simulated":
+        histories = simulated_histories(options.assets, options.days, options.seed)
+    else:
+        histories = bitcoin_histories()
+    splits = SPLITS[options.window]
+    if options.since:
+        for asset, history in histories.items():
+            days = forecast_days(history, splits)
+            if pd.Timestamp(options.since) not in days:
+                parser.error(
+                    f"--since must be a day with a forecast: {asset} has them from "
+                    f"{days[0].date()} to {days[-1].date()}"
+                )
     builders = model_builders(options.models, options.network_seeds)
     of_run = {"data": options.data, "window": options.window}
-    splits = SPLITS[options.window]
     if options.forecasts:
         run = read_run(options.forecasts, histories, list(builders), splits, **of_run)
     else:
         run = make_run(histories, builders, splits, options.processes, **of_run)
 
-    options.out.mkdir(parents=True, exist_ok=True)
+    # The tables since a day have a folder of their own, so that they do not
+    # replace those of the whole run.
+    since = f"-since-{options.since}" if options.since else ""
+    out = options.out or Path("results", options.data, options.window + since)
+    out.mkdir(parents=True, exist_ok=True)
     for name in ("results.csv", "pairs.csv", "results.md"):
         # Left from an earlier run, they would not belong to these forecasts.
-        (options.out / name).unlink(missing_ok=True)
+        (out / name).unlink(missing_ok=True)
     if not options.forecasts:
         # Saved before the tests, which refuse a sample that is too short for them.
-        run.to_csv(options.out / "forecasts.csv", index=False)
+        run.to_csv(out / "forecasts.csv", index=False)
 
-    turbulent = {
-        asset: turbulent_days(
-            histories[asset], pd.DatetimeIndex(forecasts["date"].unique())
-        )
-        for asset, forecasts in run.groupby("asset")
-    }
+    if options.since:
+        run = run[run["date"] >= pd.Timestamp(options.since)]
+        turbulent = None
+    else:
+        turbulent = {
+            asset: turbulent_days(history, forecast_days(history, splits))
+            for asset, history in histories.items()
+        }
     results, pairs = compare(run, turbulent, options.baseline)
-    results.to_csv(options.out / "results.csv", index=False)
-    pairs.to_csv(options.out / "pairs.csv", index=False)
+    results.to_csv(out / "results.csv", index=False)
+    pairs.to_csv(out / "pairs.csv", index=False)
     command = _command_to_repeat(options, has_networks)
     report = to_markdown(results, options.baseline, command)
-    (options.out / "results.md").write_text(report, encoding="utf-8")
-    print(f"{options.data} data: wrote {options.out}/results.md")
+    (out / "results.md").write_text(report, encoding="utf-8")
+    print(f"{options.data} data: wrote {out}/results.md")
 
 
 def _command_to_repeat(options: argparse.Namespace, has_networks: bool) -> str:
@@ -476,7 +572,7 @@ def _command_to_repeat(options: argparse.Namespace, has_networks: bool) -> str:
     group = ["--group", "neural"] if has_networks else []
     command = ["uv", "run", *group, "python", "-m", "volforecast.evaluate"]
     for name, value in vars(options).items():
-        if name not in ("out", "forecasts", "processes"):
+        if name not in ("out", "forecasts", "processes") and value is not None:
             values = value if isinstance(value, list) else [value]
             command += [f"--{name.replace('_', '-')}", *map(str, values)]
     return shlex.join(command)

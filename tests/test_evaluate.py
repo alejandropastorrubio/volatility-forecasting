@@ -1,4 +1,7 @@
+import shutil
+import subprocess
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -14,6 +17,7 @@ from volforecast.evaluate import (
     PAIR_COLUMNS,
     PERIODS,
     RESULT_COLUMNS,
+    bitcoin_histories,
     build_model,
     compare,
     main,
@@ -362,6 +366,139 @@ def test_command_runs_end_to_end_and_labels_the_data(tmp_path, capsys):
     )
     assert str(tmp_path) not in report
     assert "simulated data" in capsys.readouterr().out
+
+
+def test_bitcoin_starts_on_the_first_day_of_the_sample(monkeypatch):
+    times = pd.date_range("2016-12-30", "2017-01-04", freq="min", inclusive="left")
+    close = 1000 * np.exp(np.random.default_rng(2).normal(scale=1e-3, size=len(times)))
+    minutes = pd.DataFrame(
+        {"open": close, "high": close, "low": close, "close": close}, index=times
+    )
+    monkeypatch.setattr(evaluate, "load_btcusd", lambda: (minutes, None))
+    ((asset, history),) = bitcoin_histories().items()
+    assert asset == "BTC/USD"
+    assert list(history.index) == list(pd.date_range("2017-01-01", "2017-01-03"))
+    # The second day by hand: 288 returns of 5 minutes, the first from its open.
+    day = minutes.loc["2017-01-02"]
+    prices = np.append(day["open"].iloc[0], day["close"].to_numpy()[4::5])
+    assert len(prices) == 289
+    expected = (np.diff(np.log(prices)) ** 2).sum()
+    assert history["variance"].iloc[1] == pytest.approx(expected)
+
+
+@pytest.fixture
+def pretend_bitcoin(tmp_path, monkeypatch) -> pd.DataFrame:
+    """Simulated prices under the name of the real ones, and an empty folder."""
+    (history,) = simulated_histories(1, 1700, seed=8).values()
+    monkeypatch.setattr(evaluate, "bitcoin_histories", lambda: {"BTC/USD": history})
+    monkeypatch.chdir(tmp_path)
+    return history
+
+
+def test_results_on_bitcoin_name_both_authors_and_their_licences(pretend_bitcoin):
+    main(["--data", "bitcoin", "--models", "ewma", "har"])
+    folder = Path("results/bitcoin/expanding")
+    report = (folder / "results.md").read_text(encoding="utf-8")
+    for text in (
+        "# Results on bitcoin data, expanding window",
+        "## BTC/USD, QLIKE (bitcoin data, expanding window)",
+        "Zielak (mczielinski), Bitcoin Historical Data, Kaggle",
+        "github.com/ff137/bitstamp-btcusd-minute-data",
+        "CC BY-SA 4.0",
+        "CC BY 4.0",
+        "one asset on one exchange",
+        "--network-seeds 1 --data bitcoin --window expanding`.",
+    ):
+        assert text in report
+    assert "simulated" not in report.lower()
+    for name in ("forecasts", "results", "pairs"):
+        assert (pd.read_csv(folder / f"{name}.csv")["data"] == "bitcoin").all()
+
+
+def test_a_model_alone_runs_without_anything_to_compare(pretend_bitcoin):
+    main(["--data", "bitcoin", "--models", "ewma", "--baseline", "ewma"])
+    folder = Path("results/bitcoin/expanding")
+    results = pd.read_csv(folder / "results.csv")
+    assert tuple(results.columns) == RESULT_COLUMNS
+    assert len(results) == 3 * 3 * 2
+    assert results["dm_p_value"].isna().all()
+    pairs = pd.read_csv(folder / "pairs.csv")
+    assert tuple(pairs.columns) == PAIR_COLUMNS
+    assert pairs.empty
+
+
+def test_since_judges_the_shared_days_together(pretend_bitcoin):
+    options = ["--data", "bitcoin", "--models", "ewma", "har"]
+    main(options)
+    whole = Path("results/bitcoin/expanding")
+    before = {path.name: path.read_bytes() for path in whole.iterdir()}
+    forecasts = pd.read_csv(whole / "forecasts.csv", parse_dates=["date"])
+    made_on = forecasts["date"].drop_duplicates()
+    day = made_on.iloc[10]
+    options += ["--forecasts", str(whole / "forecasts.csv"), "--since"]
+    main([*options, f"{day:%Y-%m-%d}"])
+
+    folder = Path(f"results/bitcoin/expanding-since-{day:%Y-%m-%d}")
+    assert {path.name: path.read_bytes() for path in whole.iterdir()} == before
+    assert {path.name for path in folder.iterdir()} == {
+        "results.csv",
+        "pairs.csv",
+        "results.md",
+    }
+    shared = forecasts[forecasts["date"] >= day]
+    pairs = pd.read_csv(folder / "pairs.csv", parse_dates=["first_day", "last_day"])
+    assert set(pairs["period"]) == {"all"}
+    assert (pairs["days"] == len(made_on) - 10).all()
+    assert (pairs["first_day"] == day).all()
+    assert (pairs["last_day"] == made_on.iloc[-1]).all()
+    losses = losses_by_hand(shared, horizon=5)
+    row = one_row(pairs, horizon=5, loss="qlike")
+    test = diebold_mariano(losses["ewma", 0], losses["har", 0], horizon=5)
+    assert row["difference"] == pytest.approx(test.mean_difference)
+    assert row["dm_p_value"] == pytest.approx(test.p_value)
+
+    report = (folder / "results.md").read_text(encoding="utf-8")
+    assert f"The forecasts were made from {day.day} {day:%B %Y} to " in report
+    assert f"--window expanding --since {day:%Y-%m-%d}`" in report
+    assert "turbulent" not in report.lower()
+    assert "| Days ahead | Model | All (669 days) | 95% interval | Best" in report
+
+
+def test_since_must_be_a_day_with_a_forecast(pretend_bitcoin, capsys):
+    options = ["--data", "bitcoin", "--models", "ewma", "har", "--since"]
+    first = pretend_bitcoin.index[999]
+    for day in (pretend_bitcoin.index[998], pretend_bitcoin.index[-22]):
+        with pytest.raises(SystemExit):
+            main([*options, f"{day:%Y-%m-%d}"])
+        assert f"from {first:%Y-%m-%d} to" in capsys.readouterr().err
+    assert not Path("results").exists()
+
+
+def test_options_of_simulated_prices_are_refused_on_real_ones(capsys):
+    for option in ("--assets", "--days", "--seed"):
+        with pytest.raises(SystemExit):
+            main(["--data", "bitcoin", option, "1"])
+        assert f"{option} is only for simulated prices" in capsys.readouterr().err
+
+
+def test_the_command_has_the_four_splits_of_the_protocol():
+    assert evaluate.SPLITS == {
+        "expanding": WalkForward("expanding", 1000, 66),
+        "rolling": WalkForward("rolling", 1000, 66),
+        "expanding-2000": WalkForward("expanding", 2000, 66),
+        "rolling-2000": WalkForward("rolling", 2000, 66),
+    }
+
+
+@pytest.mark.parametrize("window", evaluate.SPLITS)
+def test_git_ignores_the_daily_forecasts(window):
+    """They hold a daily series made from prices that must not be published."""
+    root = Path(__file__).parents[1]
+    if shutil.which("git") is None or not (root / ".git").exists():
+        pytest.skip("not a git checkout")
+    for name, status in (("forecasts.csv", 0), ("results.csv", 1)):
+        command = ["git", "check-ignore", "-q", f"results/bitcoin/{window}/{name}"]
+        assert subprocess.run(command, cwd=root).returncode == status
 
 
 def test_command_needs_the_baseline_among_the_models(capsys):

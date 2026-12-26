@@ -156,6 +156,12 @@ def read_run(
     return check_run(pd.concat(tables, ignore_index=True))
 
 
+def forecast_days(history: pd.DataFrame, splits: WalkForward) -> pd.DatetimeIndex:
+    """The dates on which ``walk_forward`` forecasts."""
+    folds = splits.folds(len(history))
+    return history.index[folds[0].start : folds[-1].stop]
+
+
 def check_run(run: pd.DataFrame) -> pd.DataFrame:
     """Check the table of one run and return it."""
     if tuple(run.columns) != RUN_COLUMNS:
@@ -180,9 +186,9 @@ def _targets(
     """Every asset, date and horizon a run must forecast, with the realised value."""
     tables = []
     for asset, history in histories.items():
-        days = [day for fold in splits.folds(len(history)) for day in fold]
+        days = forecast_days(history, splits)
         for horizon in HORIZONS:
-            target = forward_mean_variance(history["variance"], horizon).iloc[days]
+            target = forward_mean_variance(history["variance"], horizon).loc[days]
             table = {"date": target.index, "realised": target.to_numpy()}
             tables.append(pd.DataFrame(table).assign(asset=asset, horizon=horizon))
     return pd.concat(tables, ignore_index=True)
