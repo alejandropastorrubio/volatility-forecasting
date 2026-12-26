@@ -19,9 +19,16 @@ waves and averages the squares, so it cannot be negative. With k waves the
 statistic is compared with a t distribution with k degrees of freedom, which
 accounts for the noise in the variance estimate.
 
-Their rule is k = 0.4 n^(2/3). It ignores the horizon, so ``cosine_terms`` also
-caps k at n / (2 horizon): every wave then lasts at least four horizons, too slow
-for the overlap to flatten it much. The cap is a choice of this project.
+Their rule is k = 0.4 n^(2/3). ``cosine_terms`` adds two caps, both choices of
+this project:
+
+- k is at most n / (2 horizon). Every wave then lasts at least four horizons, too
+  slow for the overlap to flatten it much.
+- k is at most ``MAX_TERMS``. With 2,600 days the rule gives 76 waves, and the
+  fastest of them last ten weeks. If a model stays too high or too low for
+  months, those fast waves are smaller than the slow ones, so the standard error
+  comes out too small. The autocorrelation of the loss differences does not
+  reveal it: the noise of each day hides it.
 
 ``python -m volforecast.dm_simulation`` measures how often the test rejects when
 two models are equally good, next to the textbook version.
@@ -33,6 +40,14 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 from scipy import fft, stats
+
+MAX_TERMS = 12
+"""Most cosine waves in the standard error. Chosen on simulated losses, before any
+result on real prices.
+
+With 2,500 days and errors that have an autocorrelation of 0.99 from one day to
+the next, the rule without this cap rejects equal models about a quarter of the
+time at the 5% level. The price of the cap is a little power."""
 
 ROUNDING = 1e-9
 """A gap below this share of the day's loss, or of a typical loss, is rounding.
@@ -103,7 +118,7 @@ def cosine_terms(n: int, horizon: int) -> int:
     if horizon < 1:
         raise ValueError("horizon must be one day or more")
     # np.cbrt is exact for perfect cubes: 1000 ** (2 / 3) is just below 100.
-    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon)))
+    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon), MAX_TERMS))
     if terms < 2:
         raise ValueError(f"{n} forecasts are too few to test a horizon of {horizon}")
     return terms

@@ -14,7 +14,7 @@ With unequal errors the second kind measures power: the chance of finding the
 better model.
 
 The persistence of the errors is assumed, not measured on real models. When it is
-very high (0.97 a day) both tests reject too often, the textbook one far more.
+very high (0.97 a day or more) the textbook test rejects far too often.
 """
 
 import numpy as np
@@ -120,8 +120,14 @@ def main(samples: int = 5000, seed: int = 20261223) -> None:
         "equal, errors last months (0.97)": lambda n, h, rng: forecast_differences(
             n, h, samples, rng, persistence=0.97
         ),
+        "equal, errors last a season (0.99)": lambda n, h, rng: forecast_differences(
+            n, h, samples, rng, persistence=0.99
+        ),
         "second worse (error 0.5, not 0.3)": lambda n, h, rng: forecast_differences(
             n, h, samples, rng, errors=(0.3, 0.5)
+        ),
+        "second a bit worse (0.4, not 0.3)": lambda n, h, rng: forecast_differences(
+            n, h, samples, rng, errors=(0.3, 0.4)
         ),
     }
     noise = np.sqrt(LEVEL * (1 - LEVEL) / samples)
