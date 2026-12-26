@@ -25,6 +25,8 @@ Second run, with three workers. The four decisions of 24 December are applied, a
 | V15c results on Bitcoin, and the hindsight page | worker 1 | worker 3 |
 | V16 results and V17 write-up | worker 1 | workers 2 and 3 |
 
+**Merge.** Worker 1 merges the pull request of this run itself, once CI has passed on its last commit. If this text is on `main`, that is what happened.
+
 **Order of events, because it matters for the answer.** The protocol was written first. Its reviewer found five gaps, among them that a clear loss could have been read as evidence of a win. While closing them, the Diebold-Mariano test turned out to reject equal models too often when errors last for months, so it changed too (V22). V22 was committed at 06:14 UTC and both were pushed at 06:51. The first run with more than one model on real prices ended at 06:55, and its tables were opened at 07:25. Before that, only EWMA had run on real prices, alone, to test the command.
 
 **Results with numbers.** QLIKE of the transformer minus that of HAR on QLIKE, the best classic model at 1 and 5 days in the main run. Above zero, the transformer is worse. The p-values are not corrected.
