@@ -71,12 +71,20 @@ class DMResult:
     degrees_of_freedom: int
 
 
-def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMResult:
+def diebold_mariano(
+    loss_a: ArrayLike,
+    loss_b: ArrayLike,
+    horizon: int,
+    max_terms: float = MAX_TERMS,
+) -> DMResult:
     """Test whether two models have the same expected loss.
 
     Pass one loss per forecast for one asset, in date order, with a forecast made
     every day. ``horizon`` is the number of days each forecast covers. The order
     is checked when both losses are a Series, whose index must be ascending.
+
+    ``max_terms`` is there to see how much a result depends on that cap, with
+    ``math.inf`` for none. Every published test uses the default.
 
     Two models with the same losses give a statistic of 0 and a p-value of 1. A
     difference that is constant but not zero has no variance to test against, so
@@ -93,7 +101,7 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
         raise ValueError("losses must be one-dimensional and of the same length")
     if not (np.isfinite(loss_a).all() and np.isfinite(loss_b).all()):
         raise ValueError("losses have missing or infinite values")
-    terms = cosine_terms(len(loss_a), horizon)
+    terms = cosine_terms(len(loss_a), horizon, max_terms)
 
     difference = loss_a - loss_b
     if not difference.any():
@@ -108,7 +116,7 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     if (np.abs(difference - np.median(difference)) <= rounding).all():
         raise ValueError("the loss difference is constant, so it cannot be tested")
 
-    mean, standard_error = mean_and_standard_error(difference, horizon)
+    mean, standard_error = mean_and_standard_error(difference, horizon, max_terms)
     statistic = mean / standard_error
     p_value = 2 * stats.t.sf(abs(statistic), terms)
     return DMResult(
@@ -116,19 +124,19 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     )
 
 
-def cosine_terms(n: int, horizon: int) -> int:
+def cosine_terms(n: int, horizon: int, max_terms: float = MAX_TERMS) -> int:
     """Number of cosine waves, which is also the degrees of freedom."""
     if horizon < 1:
         raise ValueError("horizon must be one day or more")
     # np.cbrt is exact for perfect cubes: 1000 ** (2 / 3) is just below 100.
-    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon), MAX_TERMS))
+    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon), max_terms))
     if terms < 2:
         raise ValueError(f"{n} forecasts are too few to test a horizon of {horizon}")
     return terms
 
 
 def mean_and_standard_error(
-    differences: np.ndarray, horizon: int
+    differences: np.ndarray, horizon: int, max_terms: float = MAX_TERMS
 ) -> tuple[np.ndarray, np.ndarray]:
     """Mean of autocorrelated loss differences and its standard error.
 
@@ -136,7 +144,7 @@ def mean_and_standard_error(
     lets a simulation test thousands of series at once.
     """
     n = len(differences)
-    terms = cosine_terms(n, horizon)
+    terms = cosine_terms(n, horizon, max_terms)
     # The orthonormal type 2 transform gives sqrt(n) times the mean first, then
     # sqrt(2 / n) times the sum of x[t] cos(pi j (t + 1/2) / n) for j = 1, 2, ...
     waves = fft.dct(differences, type=2, norm="ortho", axis=0)
