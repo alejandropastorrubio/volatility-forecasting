@@ -1,6 +1,6 @@
 # 1,000 training days, checked with 2,000
 
-Status: pending
+Status: applied on 2026-12-26
 Date: 2026-12-24
 Resolves: question 3 of the journal entry of 23 December 2026 on the foundations; needed by V15c
 

@@ -62,10 +62,18 @@ class WalkForward:
 
 EXPANDING = WalkForward("expanding", train_days=1000, refit_every=66)
 ROLLING = WalkForward("rolling", train_days=1000, refit_every=66)
-"""The splits for the results, chosen before any result existed.
+"""The splits for the main results, chosen before any result existed.
 
 1,000 days is about four years of trading and 66 days is one quarter. They are
 a compromise: refitting more often would cost the neural models too much time on
 a CPU. All models share them. Changing them after seeing a result would be a way
 to pick the winner, so a change needs a reason in the journal and a full rerun.
+"""
+
+EXPANDING_2000 = WalkForward("expanding", train_days=2000, refit_every=66)
+ROLLING_2000 = WalkForward("rolling", train_days=2000, refit_every=66)
+"""The check with twice the training days, also chosen before any result.
+
+It never replaces the main one. The first forecast is 1,000 days later, so
+compare the two only on the days they share.
 """

@@ -19,9 +19,19 @@ waves and averages the squares, so it cannot be negative. With k waves the
 statistic is compared with a t distribution with k degrees of freedom, which
 accounts for the noise in the variance estimate.
 
-Their rule is k = 0.4 n^(2/3). It ignores the horizon, so ``cosine_terms`` also
-caps k at n / (2 horizon): every wave then lasts at least four horizons, too slow
-for the overlap to flatten it much. The cap is a choice of this project.
+Their rule is k = 0.4 n^(2/3). ``cosine_terms`` adds two caps, both choices of
+this project:
+
+- k is at most n / (2 horizon). Every wave then lasts at least four horizons, too
+  slow for the overlap to flatten it much.
+- k is at most ``MAX_TERMS``. With 2,600 days the rule gives 76 waves, and the
+  fastest of them last ten weeks. If a model stays too high or too low for
+  months, those fast waves are smaller than the slow ones, so the standard error
+  comes out too small. The autocorrelation of the loss differences does not
+  reveal it: the noise of each day hides it.
+
+From 528 days on, the second cap is the lowest limit at every horizon up to 22
+days, so the horizon no longer changes the test.
 
 ``python -m volforecast.dm_simulation`` measures how often the test rejects when
 two models are equally good, next to the textbook version.
@@ -33,6 +43,14 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 from scipy import fft, stats
+
+MAX_TERMS = 12
+"""Most cosine waves in the standard error. Chosen on simulated losses, before any
+result on real prices.
+
+With 2,500 days and errors that have an autocorrelation of 0.99 from one day to
+the next, the rule without this cap rejects equal models about a quarter of the
+time at the 5% level. The price of the cap is a little power."""
 
 ROUNDING = 1e-9
 """A gap below this share of the day's loss, or of a typical loss, is rounding.
@@ -53,12 +71,20 @@ class DMResult:
     degrees_of_freedom: int
 
 
-def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMResult:
+def diebold_mariano(
+    loss_a: ArrayLike,
+    loss_b: ArrayLike,
+    horizon: int,
+    max_terms: float = MAX_TERMS,
+) -> DMResult:
     """Test whether two models have the same expected loss.
 
     Pass one loss per forecast for one asset, in date order, with a forecast made
     every day. ``horizon`` is the number of days each forecast covers. The order
     is checked when both losses are a Series, whose index must be ascending.
+
+    ``max_terms`` is there to see how much a result depends on that cap, with
+    ``math.inf`` for none. Every published test uses the default.
 
     Two models with the same losses give a statistic of 0 and a p-value of 1. A
     difference that is constant but not zero has no variance to test against, so
@@ -75,7 +101,7 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
         raise ValueError("losses must be one-dimensional and of the same length")
     if not (np.isfinite(loss_a).all() and np.isfinite(loss_b).all()):
         raise ValueError("losses have missing or infinite values")
-    terms = cosine_terms(len(loss_a), horizon)
+    terms = cosine_terms(len(loss_a), horizon, max_terms)
 
     difference = loss_a - loss_b
     if not difference.any():
@@ -90,7 +116,7 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     if (np.abs(difference - np.median(difference)) <= rounding).all():
         raise ValueError("the loss difference is constant, so it cannot be tested")
 
-    mean, standard_error = mean_and_standard_error(difference, horizon)
+    mean, standard_error = mean_and_standard_error(difference, horizon, max_terms)
     statistic = mean / standard_error
     p_value = 2 * stats.t.sf(abs(statistic), terms)
     return DMResult(
@@ -98,19 +124,19 @@ def diebold_mariano(loss_a: ArrayLike, loss_b: ArrayLike, horizon: int) -> DMRes
     )
 
 
-def cosine_terms(n: int, horizon: int) -> int:
+def cosine_terms(n: int, horizon: int, max_terms: float = MAX_TERMS) -> int:
     """Number of cosine waves, which is also the degrees of freedom."""
     if horizon < 1:
         raise ValueError("horizon must be one day or more")
     # np.cbrt is exact for perfect cubes: 1000 ** (2 / 3) is just below 100.
-    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon)))
+    terms = int(min(0.4 * np.cbrt(n) ** 2, n / (2 * horizon), max_terms))
     if terms < 2:
         raise ValueError(f"{n} forecasts are too few to test a horizon of {horizon}")
     return terms
 
 
 def mean_and_standard_error(
-    differences: np.ndarray, horizon: int
+    differences: np.ndarray, horizon: int, max_terms: float = MAX_TERMS
 ) -> tuple[np.ndarray, np.ndarray]:
     """Mean of autocorrelated loss differences and its standard error.
 
@@ -118,7 +144,7 @@ def mean_and_standard_error(
     lets a simulation test thousands of series at once.
     """
     n = len(differences)
-    terms = cosine_terms(n, horizon)
+    terms = cosine_terms(n, horizon, max_terms)
     # The orthonormal type 2 transform gives sqrt(n) times the mean first, then
     # sqrt(2 / n) times the sum of x[t] cos(pi j (t + 1/2) / n) for j = 1, 2, ...
     waves = fft.dct(differences, type=2, norm="ortho", axis=0)

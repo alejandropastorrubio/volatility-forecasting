@@ -4,7 +4,7 @@
 
 It is one asset, and the research question needs several. The best source with several assets is VOLARE, but its host is blocked here and its terms have not been read. That needs a decision from Alejandro, described below.
 
-All pages were read on 23 December 2026.
+All pages were read on 23 December 2026, except the two marked below, read on 24 December.
 
 ## What the download script builds
 
@@ -24,9 +24,14 @@ There are two separate questions.
 - Prices after that were collected from the public Bitstamp API and are CC BY 4.0. Suggested attribution: "Bitstamp BTC/USD minute data, github.com/ff137/bitstamp-btcusd-minute-data".
 - Both joined together are CC BY-SA 4.0.
 
-**Whether its authors could grant that licence.** Not verified. Both parts come from Bitstamp's API, and neither author is Bitstamp. Bitstamp's terms of use could not be opened, and neither could the Kaggle page. A search excerpt of Bitstamp's [API page](https://www.bitstamp.net/api/) says it allows its exchange data to be redistributed, and asks companies that use it commercially to sign a data licence agreement. That is encouraging but it is not the terms.
+**Whether its authors could grant that licence.** Both parts come from Bitstamp's API, and neither author is Bitstamp. Two pages that are blocked from the project's environment were read by Alejandro in a browser on 24 December 2026:
 
-So the project commits the download script, attributes both authors wherever results appear, and commits no prices. If a daily price or variance series were ever committed, it would have to be CC BY-SA 4.0. Keep that in mind when choosing the licence of the code (V18).
+- The [Kaggle page](https://www.kaggle.com/datasets/mczielinski/bitcoin-historical-data) gives the licence as CC BY-SA 4.0, as the repository says.
+- Bitstamp's [terms of use](https://www.bitstamp.net/legal/terms-of-use/ltd/), last updated on 30 May 2025, allow personal and non-commercial use of the material on its site, and forbid copying, scraping or republishing it, prices included. Its [API page](https://www.bitstamp.net/api/) says that Bitstamp allows its exchange data to be redistributed and used for statistics and new works, and asks companies that use it commercially to sign a licence.
+
+The two Bitstamp pages do not fully agree, so some doubt remains. Alejandro [accepted it](decisions/2026-12-24-data-source.md) for a personal, non-commercial project that publishes no prices.
+
+So the project publishes the download script and the results, with attribution to both authors. It never publishes the prices or a daily series made from them, and that includes the files with daily forecasts, which hold the realised variance of each day.
 
 ## What the data looks like
 
@@ -122,11 +127,10 @@ How each page was read matters, because most providers are blocked from this env
 
 ## Needs Alejandro
 
-1. **Allow `volare.unime.it`** in the network settings of the environment, so that a worker can read the terms and, if they allow it, download the data. The files may turn out to sit on another host.
+1. **Request access to VOLARE and read its terms.** More assets are still wanted, and its terms are not known yet. If they allow this use, allow `volare.unime.it` in the network settings of the environment so that a worker can download the data. The files may turn out to sit on another host.
 2. **If VOLARE's terms rule it out,** choose between:
    - **LSE Data:** allow `londonstrategicedge.com` for the terms and `download.londonstrategicedge.com` for the data, create a free account and set its key as `LSE_API_KEY`. Where the company gets its data has not been checked.
    - **Binance:** allow `data.binance.vision`. Read its terms first. Data sent to a cloud or AI provider is allowed only if the provider does not keep it or train on it, and this project runs in AI sessions. Results adapted from the data would have to be CC BY-NC-SA 4.0.
-3. **To close the licence question on the chosen source,** allow `www.bitstamp.net` and `www.kaggle.com`, or read [Bitstamp's terms](https://www.bitstamp.net/terms-of-use/) and the licence field of the Kaggle page in a browser.
 
 ## Which hosts can be reached
 

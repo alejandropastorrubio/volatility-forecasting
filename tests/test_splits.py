@@ -1,6 +1,12 @@
 import pytest
 
-from volforecast.splits import EXPANDING, ROLLING, WalkForward
+from volforecast.splits import (
+    EXPANDING,
+    EXPANDING_2000,
+    ROLLING,
+    ROLLING_2000,
+    WalkForward,
+)
 from volforecast.types import HORIZONS
 
 
@@ -31,6 +37,16 @@ def test_every_day_is_forecast_once_in_order(refit_every):
 
 def test_the_agreed_splits_forecast_on_the_same_days():
     assert EXPANDING.folds(3000) == ROLLING.folds(3000)
+
+
+def test_the_check_with_2000_days_covers_the_last_days_of_the_main_splits():
+    assert EXPANDING_2000.folds(3643) == ROLLING_2000.folds(3643)
+    main = [day for fold in ROLLING.folds(3643) for day in fold]
+    check = [day for fold in ROLLING_2000.folds(3643) for day in fold]
+    assert (main[0], check[0]) == (999, 1999)
+    assert check == main[1000:]
+    assert ROLLING_2000.first_day(1999) == EXPANDING_2000.first_day(1999) == 0
+    assert ROLLING_2000.first_day(3000) == 1001
 
 
 def test_the_shortest_possible_history_gives_one_forecast():

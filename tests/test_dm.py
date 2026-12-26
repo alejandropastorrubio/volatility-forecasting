@@ -5,7 +5,12 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from volforecast.dm import cosine_terms, diebold_mariano, mean_and_standard_error
+from volforecast.dm import (
+    MAX_TERMS,
+    cosine_terms,
+    diebold_mariano,
+    mean_and_standard_error,
+)
 from volforecast.dm_simulation import (
     forecast_differences,
     overlapping_differences,
@@ -40,6 +45,18 @@ def test_size_with_two_equally_good_forecasts(n, horizon, rng):
     assert LOWEST < rejection_rate(differences, horizon) < HIGHEST
 
 
+@pytest.mark.parametrize("horizon", HORIZONS)
+@pytest.mark.parametrize("persistence", [0.97, 0.99])
+def test_size_when_errors_last_for_months(persistence, horizon, rng):
+    """As many days as the main results. The autocorrelation of the differences
+    is too low to give the problem away."""
+    differences = forecast_differences(2600, horizon, 1000, rng, persistence)
+    assert LOWEST < rejection_rate(differences, horizon) < HIGHEST
+    if horizon == 1:
+        lagged = [np.corrcoef(x[1:], x[:-1])[0, 1] for x in differences.T]
+        assert np.median(lagged) < 0.2
+
+
 def test_textbook_version_rejects_too_often_when_errors_persist(rng):
     differences = forecast_differences(1000, 1, SAMPLES, rng)
     assert textbook_rejection_rate(differences, 1) > 0.10
@@ -51,8 +68,9 @@ def test_textbook_version_is_the_t_test_at_one_day(rng):
     assert textbook_rejection_rate(differences, 1) == expected
 
 
-@pytest.mark.parametrize(("horizon", "power"), [(1, 0.9), (5, 0.9), (22, 0.55)])
+@pytest.mark.parametrize(("horizon", "power"), [(1, 0.9), (5, 0.85), (22, 0.55)])
 def test_a_clearly_better_model_is_found(horizon, power, rng):
+    """The cap on the cosine waves costs a few points: 94% became 89% at 5 days."""
     differences = forecast_differences(1000, horizon, SAMPLES, rng, errors=(0.3, 0.5))
     mean, _ = mean_and_standard_error(differences, horizon)
     assert rejection_rate(differences, horizon) > power
@@ -165,10 +183,10 @@ def test_a_series_out_of_date_order_is_refused(rng):
 
 
 def test_number_of_cosine_terms():
-    assert cosine_terms(1000, 1) == 40  # 0.4 * 1000^(2/3)
-    assert cosine_terms(1000, 5) == 40
-    assert cosine_terms(1000, 22) == 22  # 1000 / 44
-    assert cosine_terms(88, 22) == 2
+    assert cosine_terms(125, 1) == 10  # 0.4 * 125^(2/3)
+    assert cosine_terms(125, 10) == 6  # 125 / 20
+    assert cosine_terms(88, 22) == 2  # 88 / 44
+    assert cosine_terms(1000, 1) == cosine_terms(5000, 22) == MAX_TERMS
     with pytest.raises(ValueError, match="too few"):
         cosine_terms(87, 22)
     with pytest.raises(ValueError, match="horizon"):
