@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from volforecast.types import HORIZONS
+
 CHALLENGER = "transformer"
 CLASSIC = ("ewma", "har", "har-qlike", "garch", "garch-scaled")
 LEVEL = 0.05
@@ -45,6 +47,10 @@ def against(pairs: pd.DataFrame, model: str, rivals: Sequence[str]) -> pd.DataFr
     chosen = pairs[(pairs["loss"] == "qlike") & (pairs["period"] == "all")]
     if chosen[["data", "window"]].drop_duplicates().shape[0] != 1:
         raise ValueError("expected the pairs of one run")
+    for asset, horizons in chosen.groupby("asset")["horizon"]:
+        # Holm's correction counts the horizons, so a missing one would weaken it.
+        if set(horizons) != set(HORIZONS):
+            raise ValueError(f"expected the horizons {HORIZONS} for {asset}")
     as_a = chosen[(chosen["model_a"] == model) & chosen["model_b"].isin(rivals)]
     as_b = chosen[(chosen["model_b"] == model) & chosen["model_a"].isin(rivals)]
     rows = pd.concat(
@@ -124,7 +130,11 @@ def main(arguments: Sequence[str] | None = None) -> None:
     )
     parser.add_argument("pairs", type=Path, help="a pairs.csv from evaluate")
     options = parser.parse_args(arguments)
-    print(judge(pd.read_csv(options.pairs)).to_string(index=False))
+    pairs = pd.read_csv(options.pairs)
+    answer = judge(pairs)
+    # Only the main run decides, and simulated prices decide nothing.
+    print(f"{pairs['data'].iloc[0]} data, {pairs['window'].iloc[0]} window")
+    print(answer.to_string(index=False))
 
 
 if __name__ == "__main__":

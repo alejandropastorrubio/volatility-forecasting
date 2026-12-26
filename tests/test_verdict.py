@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from volforecast.types import HORIZONS
 from volforecast.verdict import CLASSIC, against, holm, judge, judge_inputs, main
 
 
@@ -11,9 +12,12 @@ def pairs_of(
     """Pairs as the evaluation writes them, names in alphabetical order.
 
     ``tests`` gives, for each horizon and rival, the QLIKE of ``model`` minus
-    that of the rival and the p-value. The rows for other periods and for MSE say
-    the opposite, so using them by mistake changes the answer.
+    that of the rival and the p-value. Horizons that are not given get a tie. The
+    rows for other periods and for MSE say the opposite, so using them by mistake
+    changes the answer.
     """
+    tie = dict.fromkeys(next(iter(tests.values())), (-0.1, 1.0))
+    tests = dict.fromkeys(HORIZONS, tie) | tests
     rows = []
     for horizon, rivals in tests.items():
         for rival, (difference, p_value) in rivals.items():
@@ -99,8 +103,8 @@ def test_the_order_of_a_pair_does_not_matter():
     swapped["difference"] *= -1
     pd.testing.assert_frame_equal(judge(pairs), judge(swapped))
     table = against(pairs, "transformer", ["har"])
-    assert table["difference"].to_list() == [-0.1]
-    assert against(pairs, "har", ["transformer"])["difference"].to_list() == [0.1]
+    assert table["difference"].to_list() == [-0.1] * 3
+    assert against(pairs, "har", ["transformer"])["difference"].to_list() == [0.1] * 3
 
 
 def test_a_missing_rival_or_value_is_refused():
@@ -115,6 +119,8 @@ def test_a_missing_rival_or_value_is_refused():
         judge(pd.concat([pairs, pairs]))
     with pytest.raises(ValueError, match="missing"):
         judge(pairs.assign(dm_p_value=np.nan))
+    with pytest.raises(ValueError, match="horizons"):
+        judge(pairs[pairs["horizon"] != 22])
     with pytest.raises(ValueError, match="one run"):
         judge(pd.concat([pairs, pairs.assign(window="rolling")]))
 
@@ -142,4 +148,6 @@ def test_an_input_helps_only_after_the_correction_for_all_the_tests():
 def test_command_prints_the_answer(tmp_path, capsys):
     pairs_of({1: same_for_all(-0.1, 0.04)}).to_csv(tmp_path / "pairs.csv", index=False)
     main([str(tmp_path / "pairs.csv")])
-    assert "wins" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert printed.startswith("simulated data, expanding window")
+    assert "wins" in printed
