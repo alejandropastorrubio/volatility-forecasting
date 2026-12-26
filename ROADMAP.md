@@ -47,7 +47,7 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V9. Model confidence set.**
   Needs: V1. Files: `src/volforecast/mcs.py`.
   Done when: in a simulation it keeps the best model about as often as its stated level.
-- [ ] **V22. Diebold-Mariano test under persistent errors.** With errors that last for months, the test rejected equal models up to a quarter of the time. Cap the cosine waves behind its standard error.
+- [x] **V22. Diebold-Mariano test under persistent errors.** With errors that last for months, the test rejected equal models up to a quarter of the time. Cap the cosine waves behind its standard error.
   Needs: V8. Files: `src/volforecast/dm.py`, `src/volforecast/dm_simulation.py`.
   Done when: with 2,500 forecasts it rejects about 5% of the time even if errors have an autocorrelation of 0.99, and the cost in power is stated.
 
@@ -65,10 +65,10 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V13. Small transformer** in PyTorch.
   Needs: V12, for the shared inputs and training loop. Files: `src/volforecast/models/transformer.py`.
   Done when: it trains on a CPU within one session, with its size and training time recorded.
-- [ ] **V19. HAR fitted on QLIKE.** Alejandro's decision of 24 December 2026. The same inputs and the same floor as the existing HAR, fitted on the loss of the networks, so that a win on QLIKE cannot come from the loss alone. In the evaluation command it is called `har-qlike`.
+- [x] **V19. HAR fitted on QLIKE.** Alejandro's decision of 24 December 2026. The same inputs and the same floor as the existing HAR, fitted on the loss of the networks, so that a win on QLIKE cannot come from the loss alone. In the evaluation command it is called `har-qlike`.
   Needs: V10 and V12. Files: `src/volforecast/models/har_qlike.py`.
   Done when: it recovers known coefficients from simulated data, and its QLIKE on the days it was fitted on is never above that of the least-squares HAR.
-- [ ] **V20. GARCH on the scale of the target.** GARCH forecasts squared daily returns, which are lower on average than realised variance. This version multiplies the forecast by the ratio of the two means in the training window. Plain GARCH stays. In the evaluation command it is called `garch-scaled`.
+- [x] **V20. GARCH on the scale of the target.** GARCH forecasts squared daily returns, which are lower on average than realised variance. This version multiplies the forecast by the ratio of the two means in the training window. Plain GARCH stays. In the evaluation command it is called `garch-scaled`.
   Needs: V11. Files: `src/volforecast/models/garch_scaled.py`.
   Done when: on simulated prices with the variance measure multiplied by a known factor, the forecast follows the factor, and a leak test passes.
 
@@ -77,10 +77,10 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V14. Evaluation command.** One command that writes the results table from any set of models.
   Needs: V7, V8, V9 and V10. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on simulated prices and labels the table as simulated.
-- [ ] **V15a. Network seeds, both set statistics and every pair.** An option for several network seeds, run in separate processes. A network's loss on a day is the mean over its seeds, and the table shows the best and the worst seed. The table also reports a 95% confidence interval of each difference and the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default. A second file, `pairs.csv`, tests every pair of models.
+- [x] **V15a. Network seeds, both set statistics and every pair.** An option for several network seeds, run in separate processes. A network's loss on a day is the mean over its seeds, and the table shows the best and the worst seed. The table also reports a 95% confidence interval of each difference and the confidence set with `statistic="range"`, because a very noisy model can protect a worse one in the default. A second file, `pairs.csv`, tests every pair of models.
   Needs: V13 and V14. Files: `src/volforecast/evaluate.py`.
   Done when: a run with three seeds of the transformer on simulated prices shows the spread between seeds, and two runs give the same files.
-- [ ] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source and both authors, and with the four splits in `splits.py`.
+- [x] **V15b. Real prices in the evaluation command.** The same command on the downloaded data, labelled with its source and both authors, and with the four splits in `splits.py`.
   Needs: V4 and V15a. Files: `src/volforecast/evaluate.py`.
   Done when: it runs end to end on real prices with EWMA only, so that no comparison is seen before V15c, and git ignores the daily forecasts.
 - [ ] **V15c. Results on Bitcoin** at 1, 5 and 22 days, for calm and turbulent periods, with seeds and confidence intervals. The main run and three checks, as fixed in `docs/protocol.md` before any result.

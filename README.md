@@ -16,7 +16,7 @@ It runs a fair race between the two sides, on days that no model has seen:
 
 | Side | Models |
 |---|---|
-| Classic formulas | EWMA (recent days count more), HAR-RV (averages of the last day, week and month) and GARCH(1,1) |
+| Classic formulas | EWMA (recent days count more), HAR-RV (averages of the last day, week and month) and GARCH(1,1). HAR and GARCH also run in a second version each, so that the networks have no unfair advantage |
 | Neural networks | a linear network, an LSTM and a small transformer |
 
 Each model predicts the next 1, 5 and 22 days. The rules are fixed before seeing any result: every model gets the same data, none can look ahead, and statistical tests decide whether a difference is real or luck. If the transformer loses, that gets published too.

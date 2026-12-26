@@ -45,7 +45,7 @@ def draw_rivals(pairs: pd.DataFrame, asset: str) -> Figure:
     (data,), (window,) = chosen["data"].unique(), chosen["window"].unique()
     names = [name for _, models in GROUPS.values() for name in models]
     figure = Figure(figsize=(9, 4), layout="constrained")
-    axes = figure.subplots(1, len(HORIZONS), sharey=True)
+    axes = figure.subplots(1, len(HORIZONS), sharex=True, sharey=True)
     for axis, horizon in zip(axes, HORIZONS, strict=True):
         rows = _rival_minus_transformer(chosen[chosen["horizon"] == horizon])
         for group, (color, models) in GROUPS.items():
