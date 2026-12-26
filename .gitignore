@@ -6,8 +6,9 @@ data/raw/
 # Results on simulated prices test the code. They are not findings.
 results/simulated/
 # Daily forecasts hold the realised variance of each day, a series made from
-# prices that this repository does not publish.
-results/**/forecasts*.csv
+# prices that this repository does not publish. In any folder, because --out can
+# name one outside results/.
+forecasts*.csv
 # Keys never go in the repository.
 .env
 .env.*
