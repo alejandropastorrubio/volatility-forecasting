@@ -1,54 +1,67 @@
+from functools import partial
+
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
+from volforecast import evaluate
 from volforecast.dm import diebold_mariano
 from volforecast.evaluate import (
     CLASSIC_MODELS,
     MODELS,
     NETWORKS,
+    PAIR_COLUMNS,
     PERIODS,
     RESULT_COLUMNS,
+    build_model,
     compare,
     main,
+    model_builders,
     simulated_histories,
     to_markdown,
     turbulent_days,
 )
 from volforecast.losses import qlike
 from volforecast.mcs import model_confidence_set
+from volforecast.runs import RUN_COLUMNS
 from volforecast.splits import WalkForward
 from volforecast.walkforward import check_no_look_ahead, walk_forward
 
 N_DAYS = 800
 HORIZONS = (1, 22)
-ERRORS = {"good": 0.05, "fair": 0.15, "har": 0.60}
+ERRORS = {("fair", 0): 0.10, ("good", 0): 0.04, ("good", 1): 0.06, ("har", 0): 0.60}
+"""How far each model and seed is from the truth. ``good`` has two seeds."""
 
 
 @pytest.fixture(scope="module")
 def forecasts() -> pd.DataFrame:
-    """Three models: ``good`` is 5% off the truth, ``fair`` 15% and ``har`` 60%."""
-    rng = np.random.default_rng(1)
+    """A run of three models with known errors at two horizons."""
+    rng = np.random.default_rng(3)
     dates = pd.bdate_range("2020-01-01", periods=N_DAYS)
     truth = 1e-4 * np.exp(rng.normal(size=N_DAYS))
     tables = []
     for horizon in HORIZONS:
         realised = truth * rng.chisquare(20, size=N_DAYS) / 20
-        for model, error in ERRORS.items():
+        for (model, seed), error in ERRORS.items():
             forecast = truth * np.exp(rng.normal(scale=error, size=N_DAYS))
             tables.append(
                 pd.DataFrame(
                     {
+                        "data": "simulated",
+                        "window": "expanding",
                         "asset": "A",
                         "date": dates,
                         "horizon": horizon,
                         "model": model,
+                        "seed": seed,
+                        "warnings": 2 if model == "good" else 0,
                         "forecast": forecast,
                         "realised": realised,
                     }
                 )
             )
-    return pd.concat(tables, ignore_index=True)
+    return pd.concat(tables, ignore_index=True)[list(RUN_COLUMNS)]
 
 
 @pytest.fixture(scope="module")
@@ -58,8 +71,30 @@ def turbulent(forecasts) -> dict[str, pd.Series]:
 
 
 @pytest.fixture(scope="module")
-def results(forecasts, turbulent) -> pd.DataFrame:
-    return compare(forecasts, turbulent, data="simulated")
+def tables(forecasts, turbulent) -> tuple[pd.DataFrame, pd.DataFrame]:
+    return compare(forecasts, turbulent)
+
+
+@pytest.fixture(scope="module")
+def results(tables) -> pd.DataFrame:
+    return tables[0]
+
+
+@pytest.fixture(scope="module")
+def pairs(tables) -> pd.DataFrame:
+    return tables[1]
+
+
+def losses_by_hand(forecasts: pd.DataFrame, horizon: int) -> pd.DataFrame:
+    """QLIKE of every model and seed, one column each, without ``compare``."""
+    table = forecasts[forecasts["horizon"] == horizon].set_index("date")
+    return pd.DataFrame(
+        {
+            key: qlike(rows["realised"].to_numpy(), rows["forecast"].to_numpy())
+            for key, rows in table.groupby(["model", "seed"])
+        },
+        index=table.index.unique(),
+    )
 
 
 def one_row(results: pd.DataFrame, **values) -> pd.Series:
@@ -73,6 +108,7 @@ def test_table_has_a_labelled_row_for_every_case(results):
     # 2 horizons, 3 periods, 2 losses and 3 models.
     assert len(results) == 36
     assert (results["data"] == "simulated").all()
+    assert (results["window"] == "expanding").all()
     days = results.groupby("period")["days"].unique()
     assert [int(days[period].item()) for period in PERIODS] == [800, 600, 200]
 
@@ -81,16 +117,17 @@ def test_the_better_model_wins_in_every_period(results):
     for (_, _, loss), table in results.groupby(["horizon", "period", "loss"]):
         good = table.set_index("model").loc["good"]
         assert good["difference"] < 0
-        assert good["mcs_p_value"] == 1
+        assert good["mcs_max_p_value"] == good["mcs_range_p_value"] == 1
         if loss == "qlike":
             assert good["dm_p_value"] < 0.05
-            assert table.set_index("model").loc["har", "mcs_p_value"] < 0.05
+            assert table.set_index("model").loc["har", "mcs_max_p_value"] < 0.05
+            assert table.set_index("model").loc["har", "mcs_range_p_value"] < 0.05
 
 
 def test_the_baseline_has_no_difference_and_no_p_value(results):
     baseline = results[results["model"] == "har"]
     assert (baseline["difference"] == 0).all()
-    assert baseline["dm_p_value"].isna().all()
+    assert baseline[["ci_low", "ci_high", "dm_p_value"]].isna().all(axis=None)
 
 
 @pytest.mark.parametrize("period", ["calm", "turbulent"])
@@ -98,48 +135,133 @@ def test_period_results_match_a_calculation_by_hand(
     results, forecasts, turbulent, period
 ):
     """At 22 days, where the confidence set uses longer blocks than at 1."""
-    table = forecasts[forecasts["horizon"] == 22].set_index("date")
+    seeds = losses_by_hand(forecasts, horizon=22)
     losses = pd.DataFrame(
         {
-            name: qlike(rows["realised"].to_numpy(), rows["forecast"].to_numpy())
-            for name, rows in table.groupby("model")
-        },
-        index=turbulent["A"].index,
+            "fair": seeds["fair", 0],
+            "good": (seeds["good", 0] + seeds["good", 1]) / 2,
+            "har": seeds["har", 0],
+        }
     )
     inside = turbulent["A"].to_numpy() == (period == "turbulent")
     masked = losses.mul(inside, axis=0)
-    in_set = model_confidence_set(masked, horizon=22)
+    in_set = {
+        statistic: model_confidence_set(masked, 22, statistic=statistic)
+        for statistic in ("max", "range")
+    }
     # Otherwise tests that ignore the period or the horizon would pass too.
-    assert in_set["fair"] != model_confidence_set(losses, horizon=22)["fair"]
-    assert in_set["fair"] != model_confidence_set(masked, horizon=1)["fair"]
+    assert in_set["max"]["fair"] != model_confidence_set(losses, horizon=22)["fair"]
+    assert in_set["max"]["fair"] != model_confidence_set(masked, horizon=1)["fair"]
+    if period == "turbulent":
+        assert in_set["max"]["har"] != in_set["range"]["har"]
     for name in ("good", "fair"):
         row = one_row(results, horizon=22, period=period, loss="qlike", model=name)
         difference = losses[name] - losses["har"]
         assert row["difference"] == pytest.approx(difference[inside].mean())
         test = diebold_mariano(masked[name], masked["har"], horizon=22)
         assert row["dm_p_value"] == pytest.approx(test.p_value, rel=1e-6)
-        assert row["mcs_p_value"] == in_set[name]
+    for statistic, p_values in in_set.items():
+        for name, p_value in p_values.items():
+            row = one_row(results, horizon=22, period=period, loss="qlike", model=name)
+            assert row[f"mcs_{statistic}_p_value"] == p_value
+
+
+def test_the_loss_of_a_network_is_the_mean_loss_of_its_seeds(results, forecasts):
+    seeds = losses_by_hand(forecasts, horizon=1)["good"]
+    row = one_row(results, horizon=1, period="all", loss="qlike", model="good")
+    assert row["seeds"] == 2
+    assert row["warnings"] == 4
+    assert row["mean_loss"] == pytest.approx(seeds.mean(axis=None))
+    assert row["best_seed_loss"] == pytest.approx(seeds[0].mean())
+    assert row["worst_seed_loss"] == pytest.approx(seeds[1].mean())
+    assert row["best_seed_loss"] < row["mean_loss"] < row["worst_seed_loss"]
+
+    # The mean of the forecasts has another loss: it would be another model.
+    both = forecasts.query("model == 'good' and horizon == 1").groupby("date")
+    together = qlike(both["realised"].first(), both["forecast"].mean()).mean()
+    assert together != pytest.approx(row["mean_loss"], rel=1e-6)
+
+    alone = one_row(results, horizon=1, period="all", loss="qlike", model="fair")
+    assert alone["seeds"] == 1
+    assert alone["best_seed_loss"] == alone["worst_seed_loss"] == alone["mean_loss"]
+
+
+def test_every_pair_is_there_once_and_agrees_with_the_results(results, pairs):
+    assert tuple(pairs.columns) == PAIR_COLUMNS
+    assert not pairs.isna().any(axis=None)
+    keys = ["asset", "horizon", "period", "loss"]
+    for case, table in pairs.groupby(keys):
+        found = list(zip(table["model_a"], table["model_b"], strict=True))
+        assert found == [("fair", "good"), ("fair", "har"), ("good", "har")]
+        rows = results.set_index(keys).loc[case].set_index("model")
+        for pair in table.itertuples():
+            gap = rows["mean_loss"][pair.model_a] - rows["mean_loss"][pair.model_b]
+            assert pair.difference == pytest.approx(gap)
+            assert pair.days == rows["days"].iloc[0]
+            if pair.model_b == "har":
+                same = ["difference", "ci_low", "ci_high", "dm_p_value"]
+                expected = rows.loc[pair.model_a, same].astype(float)
+                assert [getattr(pair, name) for name in same] == expected.to_list()
+
+
+def test_the_interval_leaves_out_zero_when_the_test_rejects(pairs):
+    rejected = pairs["dm_p_value"] < 0.05
+    assert 0 < rejected.sum() < len(pairs)
+    leaves_out = (pairs["ci_low"] > 0) | (pairs["ci_high"] < 0)
+    assert (leaves_out == rejected).all()
+    middle = (pairs["ci_low"] + pairs["ci_high"]) / 2
+    np.testing.assert_allclose(middle, pairs["difference"])
+
+
+def test_the_interval_over_all_days_by_hand(pairs, forecasts):
+    seeds = losses_by_hand(forecasts, horizon=1)
+    test = diebold_mariano(seeds["fair", 0], seeds["har", 0], horizon=1)
+    margin = stats.t.ppf(0.975, test.degrees_of_freedom) * test.standard_error
+    row = one_row(
+        pairs, horizon=1, period="all", loss="qlike", model_a="fair", model_b="har"
+    )
+    assert row["ci_low"] == pytest.approx(test.mean_difference - margin)
+    assert row["ci_high"] == pytest.approx(test.mean_difference + margin)
+
+
+@pytest.mark.parametrize("period", PERIODS)
+def test_the_interval_holds_the_true_difference_95_percent_of_the_time(period):
+    """Two models, one worse by 0.2 on turbulent days and by 0.1 on calm ones."""
+    rng = np.random.default_rng(12)
+    held, samples, n = 0, 1000, 600
+    inside = {"all": np.full(n, True), "turbulent": np.arange(n) % 120 < 30}
+    inside["calm"] = ~inside["turbulent"]
+    truth = np.where(inside["turbulent"], 0.2, 0.1)
+    for noise in rng.normal(size=(samples, 2, n)):
+        loss_a, loss_b = (pd.Series(x * inside[period]) for x in (noise + [[0], [1]]))
+        loss_a += truth * inside[period] + inside[period]
+        row = evaluate._test_pair(loss_a, loss_b, inside[period], horizon=1)
+        held += row["ci_low"] < truth[inside[period]].mean() < row["ci_high"]
+    assert 0.93 < held / samples < 0.98
 
 
 def test_models_must_forecast_on_the_same_days(forecasts, turbulent):
     with pytest.raises(ValueError, match="same days"):
-        compare(forecasts.iloc[1:], turbulent, "simulated")
+        compare(forecasts.iloc[1:], turbulent)
     # A model with nothing at all for one horizon must not vanish quietly.
-    for name in ERRORS:
-        gone = (forecasts["model"] == name) & (forecasts["horizon"] == 22)
+    # Neither must one of its seeds.
+    for name, seed in ERRORS:
+        rows = forecasts[["model", "seed", "horizon"]]
+        gone = (rows == [name, seed, 22]).all(axis=1)
+        assert gone.sum() == N_DAYS
         with pytest.raises(ValueError, match="same days"):
-            compare(forecasts[~gone], turbulent, "simulated")
+            compare(forecasts[~gone], turbulent)
 
 
 def test_a_period_without_days_is_refused(forecasts, turbulent):
     never = {"A": turbulent["A"] & False}
     with pytest.raises(ValueError, match="no turbulent days"):
-        compare(forecasts, never, "simulated")
+        compare(forecasts, never)
 
 
 def test_the_baseline_must_be_there(forecasts, turbulent):
     with pytest.raises(ValueError, match="baseline"):
-        compare(forecasts, turbulent, "simulated", baseline="other")
+        compare(forecasts, turbulent, baseline="other")
 
 
 def test_turbulent_days_are_judged_by_the_past():
@@ -181,19 +303,30 @@ def test_neural_models_run_in_the_walk_forward(name):
     pytest.importorskip("torch", reason="needs the neural group")
     history = simulated_histories(1, 325, seed=5)["simulated-5"]
     splits = WalkForward("expanding", train_days=300, refit_every=10)
-    forecasts = walk_forward("simulated-5", history, {name: MODELS[name]}, splits)
+    build = {name: partial(build_model, name)}
+    forecasts = walk_forward("simulated-5", history, build, splits)
     assert len(forecasts) == 4 * 3
 
 
 def test_each_name_builds_its_own_network():
     """A swapped name would change the answer of the project without an error."""
     pytest.importorskip("torch", reason="needs the neural group")
-    built = {name: MODELS[name]().network.__name__ for name in NETWORKS}
+    built = {name: build_model(name).network.__name__ for name in NETWORKS}
     assert built == {
         "linear": "LinearNetwork",
         "lstm": "LSTMNetwork",
         "transformer": "TransformerNetwork",
     }
+
+
+def test_each_network_seed_has_its_own_builder():
+    pytest.importorskip("torch", reason="needs the neural group")
+    builders = model_builders(["lstm", "ewma"], network_seeds=3)
+    # The slowest last, whatever the order asked for.
+    assert list(builders) == [("ewma", 0), ("lstm", 0), ("lstm", 1), ("lstm", 2)]
+    assert isinstance(builders["ewma", 0](), CLASSIC_MODELS["ewma"])
+    assert [builders["lstm", seed]().seed for seed in range(3)] == [0, 1, 2]
+    assert set(model_builders(MODELS, 1)) == {(name, 0) for name in MODELS}
 
 
 def test_neural_models_ask_for_pytorch(monkeypatch, capsys):
@@ -216,14 +349,16 @@ def test_command_runs_end_to_end_and_labels_the_data(tmp_path, capsys):
     assert set(results["horizon"]) == {1, 5, 22}
     assert (forecasts["data"] == "simulated").all()
     assert (results["data"] == "simulated").all()
-    assert not results.drop(columns="dm_p_value").isna().any(axis=None)
+    assert not results[results["model"] == "ewma"].isna().any(axis=None)
+    pairs = pd.read_csv(tmp_path / "run" / "pairs.csv")
+    assert len(pairs) == 3 * 3 * 2
     headings = [line for line in report.splitlines() if line.startswith("#")]
     assert len(headings) == 3
     assert all("simulated" in heading for heading in headings)
     assert "say nothing about markets" in report
     assert (
-        "volforecast.evaluate --models ewma har --baseline har --data simulated "
-        "--window expanding --assets 1 --days 1700 --seed 0`" in report
+        "volforecast.evaluate --models ewma har --baseline har --network-seeds 1 "
+        "--data simulated --window expanding --assets 1 --days 1700 --seed 0`" in report
     )
     assert str(tmp_path) not in report
     assert "simulated data" in capsys.readouterr().out
@@ -233,9 +368,10 @@ def test_command_needs_the_baseline_among_the_models(capsys):
     with pytest.raises(SystemExit):
         main(["--models", "ewma"])
     assert "add the baseline har" in capsys.readouterr().err
-    with pytest.raises(SystemExit):
-        main(["--assets", "0"])
-    assert "--assets" in capsys.readouterr().err
+    for option in ("--assets", "--network-seeds", "--processes"):
+        with pytest.raises(SystemExit):
+            main([option, "0"])
+        assert f"{option} must be one or more" in capsys.readouterr().err
 
 
 def test_forecasts_are_saved_even_if_the_sample_is_too_short_to_test(tmp_path):
@@ -249,11 +385,36 @@ def test_forecasts_are_saved_even_if_the_sample_is_too_short_to_test(tmp_path):
 
 def test_the_set_column_uses_the_90_percent_level(results):
     for p_value, answer in ((0.0999, "no"), (0.10, "yes"), (0.0, "no")):
-        report = to_markdown(results.assign(mcs_p_value=p_value), "har", "command")
-        last = {
-            line.split("|")[-2].strip() for line in report.splitlines() if "|" in line
-        }
-        assert last == {"In the 90% set", "---", answer}
+        for statistic, shown in (
+            ("max", f"{answer} / yes"),
+            ("range", f"yes / {answer}"),
+        ):
+            sets = {"mcs_max_p_value": 0.5, "mcs_range_p_value": 0.5}
+            sets[f"mcs_{statistic}_p_value"] = p_value
+            report = to_markdown(results.assign(**sets), "har", "command")
+            rows = [line.split("|") for line in report.splitlines() if "|" in line]
+            assert {row[-2].strip() for row in rows} == {"In the 90% set", "---", shown}
+
+
+def test_the_report_shows_the_interval_and_the_seeds(results):
+    report = to_markdown(results, "har", "command")
+    good, fair, har = (
+        one_row(results, horizon=1, period="all", loss="qlike", model=name)
+        for name in ("good", "fair", "har")
+    )
+    best, worst = good[["best_seed_loss", "worst_seed_loss"]] - har["mean_loss"]
+    interval = f"{good['ci_low']:+.4f} to {good['ci_high']:+.4f}"
+    assert f" | {interval} | {best:+.4f} to {worst:+.4f} | " in report
+    interval = f"{fair['ci_low']:+.4f} to {fair['ci_high']:+.4f}"
+    assert f" | {interval} |  | " in report
+    assert "| 1 | har | baseline |  |  | baseline | baseline | " in report
+
+
+def test_the_report_counts_the_warnings_of_each_model(results):
+    report = to_markdown(results, "har", "command")
+    assert "Warnings in the whole run: 4 from good." in report
+    report = to_markdown(results.assign(warnings=0), "har", "command")
+    assert "Warnings in the whole run: none." in report
 
 
 @pytest.mark.parametrize(("p_value", "shown"), [(0.0004, "<0.001"), (0.0312, "0.031")])
@@ -263,3 +424,35 @@ def test_mse_is_shown_relative_to_the_baseline(results, p_value, shown):
     baseline = one_row(results, horizon=1, period="all", loss="mse", model="har")
     percentage = row["mean_loss"] / baseline["mean_loss"] - 1
     assert f"| 1 | good | {percentage:+.1%} ({shown}) |" in report
+
+
+def test_three_seeds_give_the_same_files_twice_and_again_from_the_forecasts(
+    tmp_path, monkeypatch
+):
+    """The transformer end to end, with a short training window to save time."""
+    pytest.importorskip("torch", reason="needs the neural group")
+    splits = WalkForward("expanding", train_days=250, refit_every=700)
+    monkeypatch.setitem(evaluate.SPLITS, "expanding", splits)
+    options = ["--models", "transformer", "har", "--network-seeds", "3"]
+    options += ["--assets", "1", "--days", "950"]
+    main([*options, "--processes", "4", "--out", str(tmp_path / "first")])
+    main([*options, "--processes", "2", "--out", str(tmp_path / "second")])
+    first, second = (
+        {path.name: path.read_bytes() for path in (tmp_path / name).iterdir()}
+        for name in ("first", "second")
+    )
+    assert set(first) == {"forecasts.csv", "results.csv", "pairs.csv", "results.md"}
+    assert first == second
+
+    results = pd.read_csv(tmp_path / "first" / "results.csv").set_index("model")
+    network, classic = results.loc["transformer"], results.loc["har"]
+    assert (network["seeds"] == 3).all()
+    assert (network["best_seed_loss"] < network["worst_seed_loss"]).all()
+    assert (classic["best_seed_loss"] == classic["worst_seed_loss"]).all()
+
+    saved = str(tmp_path / "first" / "forecasts.csv")
+    monkeypatch.setattr("volforecast.evaluate.make_run", None)
+    main([*options, "--forecasts", saved, "--out", str(tmp_path / "again")])
+    again = {path.name: path.read_bytes() for path in (tmp_path / "again").iterdir()}
+    assert again == {name: first[name] for name in again}
+    assert set(first) - set(again) == {"forecasts.csv"}
