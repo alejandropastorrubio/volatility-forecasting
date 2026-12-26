@@ -1,6 +1,6 @@
 # Does a small transformer forecast Bitcoin's volatility better than simple formulas?
 
-**No, as far as these data can tell.** Over 2,622 days the transformer is not clearly better or worse than the classic models at 1, 5 or 22 days ahead. On average it does a little worse than a regression with four parameters, once that regression is fitted on the same loss as the network. The gap is within what chance can produce.
+**No, as far as these data can tell.** Over 2,622 days the transformer is not clearly better or worse than the classic models at 1, 5 or 22 days ahead. On average it does a little worse than a regression with four parameters, once that regression is fitted on the same loss as the network. The gap is within what chance can produce. In three more runs with other training days it never wins, and in two of them it loses at 1 and 5 days.
 
 **What did matter was the loss.** Fitting the same regression on QLIKE, a loss made for volatility, instead of least squares improved it clearly at every horizon.
 
@@ -90,7 +90,20 @@ The questions about the test, the years, the level of the forecasts and GARCH we
 
 ### Do the checks agree?
 
-CHECKS
+The protocol fixed three more runs, with other training days. The table holds the QLIKE of the transformer minus that of HAR on QLIKE, its closest classic rival, with the p-value, and the answer of the rule.
+
+| Run | Trained on | Days | 1 day | 5 days | 22 days |
+| --- | --- | ---: | --- | --- | --- |
+| Main | Every day so far, 1,000 or more | 2,622 | +0.039 (0.068), cannot tell | +0.026 (0.077), cannot tell | +0.005 (0.765), cannot tell |
+| Rolling | The last 1,000 days | 2,622 | +0.061 (0.010), **loses** | +0.046 (0.006), **loses** | +0.016 (0.228), cannot tell |
+| Expanding, 2,000 | Every day so far, 2,000 or more | 1,622 | +0.016 (0.136), cannot tell | +0.012 (0.160), cannot tell | -0.023 (0.233), cannot tell |
+| Rolling, 2,000 | The last 2,000 days | 1,622 | +0.021 (0.029), **loses** | +0.029 (0.005), **loses** | +0.009 (0.554), cannot tell |
+
+**The transformer wins in none of the twelve cases and loses in four.** The main run stays the main one, so the answer is still "cannot tell". But the doubt that is left is between a tie and a loss, not between a tie and a win.
+
+**More history did not help the transformer clearly.** On the 1,622 days that all runs share, its QLIKE with 2,000 rolling days instead of 1,000 is 0.001 lower at one day, 0.015 higher at 5 days and 0.041 higher at 22. No test was planned for that comparison, so it is only a description.
+
+**HAR on QLIKE beats the usual HAR in all four runs**, by 0.023 to 0.086. The p-value is below 0.05 in eleven of the twelve cases, and 0.073 in the other.
 
 ### Which input matters?
 
@@ -106,4 +119,28 @@ ABLATIONS
 
 ## Run it again
 
-COMMANDS
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/). The first command also downloads the prices, 150 MB. The four runs take about two hours on four cores. Each writes its tables to a folder of `results/bitcoin`.
+
+```bash
+for window in expanding rolling expanding-2000 rolling-2000; do
+  uv run --group neural python -m volforecast.evaluate --data bitcoin --window $window \
+    --network-seeds 5 --models ewma har har-qlike garch garch-scaled linear lstm transformer
+done
+
+# The answer by the rule, for any run
+uv run python -m volforecast.verdict results/bitcoin/expanding/pairs.csv
+
+# The two runs with 1,000 days, on the days that all runs share
+for window in expanding rolling; do
+  uv run --group neural python -m volforecast.evaluate --data bitcoin --window $window \
+    --network-seeds 5 --models ewma har har-qlike garch garch-scaled linear lstm transformer \
+    --since 2022-06-23 --forecasts results/bitcoin/$window/forecasts.csv
+done
+
+# The figure, and the questions asked in hindsight
+uv run python -m volforecast.figures results/bitcoin/expanding/pairs.csv \
+  --out docs/transformer-against-others.png
+uv run python -m volforecast.hindsight results/bitcoin/expanding/forecasts.csv
+```
+
+The same seeds give the same numbers on the same kind of machine. On another one the last digits of the networks can differ.

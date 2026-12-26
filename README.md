@@ -2,7 +2,7 @@
 
 **Can a small AI model predict how much a price will move better than the simple formulas used for decades?**
 
-> **First answer, on Bitcoin: no sign of it.** Over 2,622 days, a small transformer was not clearly better or worse than the best simple formula, a regression with four parameters. Its average error was a little higher. The next step is to test more assets than Bitcoin.
+> **First answer, on Bitcoin: no sign of it.** Over 2,622 days, a small transformer was not clearly better or worse than the best simple formula, a regression with four parameters. Its average error was a little higher, and in two of three extra checks it lost at 1 and 5 days ahead. The next step is to test more assets than Bitcoin.
 
 ![Average error of each model minus that of the transformer, with 95% intervals. One simple formula, HAR on QLIKE, and the two simpler networks are better than the transformer on average.](docs/transformer-against-others.png)
 
