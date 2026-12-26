@@ -3,8 +3,10 @@
     uv run python -m volforecast.verdict results/bitcoin/expanding/pairs.csv
 
 prints, for each horizon, whether the transformer wins, loses or cannot be told
-apart from the classic models. The rule was fixed before any result on real
-prices. It lives in code so that nobody has to apply it by hand.
+apart from the classic models. With ``--ablations`` it says instead which inputs
+help the transformer, from a run with its two ablations. The rules were fixed
+before any result on real prices. They live in code so that nobody has to apply
+them by hand.
 """
 
 import argparse
@@ -18,6 +20,7 @@ from volforecast.types import HORIZONS
 
 CHALLENGER = "transformer"
 CLASSIC = ("ewma", "har", "har-qlike", "garch", "garch-scaled")
+ABLATIONS = ("transformer-no-return", "transformer-no-variance")
 LEVEL = 0.05
 
 
@@ -109,14 +112,14 @@ def judge(pairs: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
-def judge_inputs(pairs: pd.DataFrame, variants: Sequence[str]) -> pd.DataFrame:
+def judge_inputs(pairs: pd.DataFrame) -> pd.DataFrame:
     """Does the transformer lose accuracy without an input?
 
-    Each of ``variants`` is the transformer without one input. An input helps at
+    Each of ``ABLATIONS`` is the transformer without one input. An input helps at
     a horizon if the full version has the lower mean QLIKE and the test rejects
-    at the 5% level after Holm's correction for every variant and horizon.
+    at the 5% level after Holm's correction for the six tests.
     """
-    tests = against(pairs, CHALLENGER, variants)
+    tests = against(pairs, CHALLENGER, ABLATIONS)
     corrected = tests.groupby("asset")["dm_p_value"].transform(holm)
     tests["dm_p_value_holm"] = corrected
     tests["input_helps"] = (tests["difference"] < 0) & (corrected < LEVEL)
@@ -129,9 +132,12 @@ def main(arguments: Sequence[str] | None = None) -> None:
         description="Say who wins at each horizon, by the rule of the protocol.",
     )
     parser.add_argument("pairs", type=Path, help="a pairs.csv from evaluate")
+    parser.add_argument(
+        "--ablations", action="store_true", help="say which inputs help instead"
+    )
     options = parser.parse_args(arguments)
     pairs = pd.read_csv(options.pairs)
-    answer = judge(pairs)
+    answer = judge_inputs(pairs) if options.ablations else judge(pairs)
     # Only the main run decides, and simulated prices decide nothing.
     print(f"{pairs['data'].iloc[0]} data, {pairs['window'].iloc[0]} window")
     print(answer.to_string(index=False))

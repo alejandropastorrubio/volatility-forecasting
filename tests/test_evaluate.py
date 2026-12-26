@@ -9,6 +9,7 @@ from volforecast import evaluate
 from volforecast.dm import diebold_mariano
 from volforecast.evaluate import (
     CLASSIC_MODELS,
+    FEWER_INPUTS,
     MODELS,
     NETWORKS,
     PAIR_COLUMNS,
@@ -316,6 +317,38 @@ def test_each_name_builds_its_own_network():
         "linear": "LinearNetwork",
         "lstm": "LSTMNetwork",
         "transformer": "TransformerNetwork",
+        "transformer-no-return": "TransformerNetwork",
+        "transformer-no-variance": "TransformerNetwork",
+    }
+
+
+def test_each_ablation_is_blind_to_the_input_it_lacks():
+    """The recent days change in one input at a time, after the fit."""
+    pytest.importorskip("torch", reason="needs the neural group")
+    history = simulated_histories(1, 300, seed=6)["simulated-6"]
+    move = np.log(history["close"] / history["open"])
+    # The returns change sign and the variance does not move.
+    fallen = history.assign(
+        open=1.0, high=np.exp(move.abs()), low=np.exp(-move.abs()), close=np.exp(-move)
+    )
+    # The variance is four times higher and the scaled return does not move.
+    wilder = fallen.assign(
+        high=np.exp(2 * move.abs()),
+        low=np.exp(-2 * move.abs()),
+        close=np.exp(2 * move),
+        variance=4 * history["variance"],
+    )
+    blind = {}
+    for name in ("transformer", *FEWER_INPUTS):
+        model = build_model(name)
+        model.fit(history)
+        before = model.predict(history, 1)
+        after = [model.predict(table, 1) for table in (fallen, wilder)]
+        blind[name] = [value == pytest.approx(before, rel=1e-5) for value in after]
+    assert blind == {
+        "transformer": [False, False],
+        "transformer-no-return": [True, False],
+        "transformer-no-variance": [False, True],
     }
 
 

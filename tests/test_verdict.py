@@ -3,7 +3,15 @@ import pandas as pd
 import pytest
 
 from volforecast.types import HORIZONS
-from volforecast.verdict import CLASSIC, against, holm, judge, judge_inputs, main
+from volforecast.verdict import (
+    ABLATIONS,
+    CLASSIC,
+    against,
+    holm,
+    judge,
+    judge_inputs,
+    main,
+)
 
 
 def pairs_of(
@@ -127,21 +135,30 @@ def test_a_missing_rival_or_value_is_refused():
 
 def test_an_input_helps_only_after_the_correction_for_all_the_tests():
     tests = {
-        1: {"no-return": (-0.1, 0.012), "no-variance": (-0.1, 0.001)},
-        5: {"no-return": (-0.1, 0.013), "no-variance": (0.1, 0.001)},
-        22: {"no-return": (-0.1, 0.5), "no-variance": (-0.1, 0.5)},
+        1: {
+            "transformer-no-return": (-0.1, 0.012),
+            "transformer-no-variance": (-0.1, 0.001),
+        },
+        5: {
+            "transformer-no-return": (-0.1, 0.013),
+            "transformer-no-variance": (0.1, 0.001),
+        },
+        22: {
+            "transformer-no-return": (-0.1, 0.5),
+            "transformer-no-variance": (-0.1, 0.5),
+        },
     }
-    table = judge_inputs(pairs_of(tests), ["no-return", "no-variance"])
+    table = judge_inputs(pairs_of(tests))
     helps = table.set_index(["horizon", "rival"])["input_helps"].to_dict()
     # Six tests: 0.001 x 6 and x 5, then 0.012 x 4 = 0.048 and 0.013 x 3, which
     # is raised to 0.048 as well.
     assert helps == {
-        (1, "no-return"): True,
-        (1, "no-variance"): True,
-        (5, "no-return"): True,
-        (5, "no-variance"): False,
-        (22, "no-return"): False,
-        (22, "no-variance"): False,
+        (1, "transformer-no-return"): True,
+        (1, "transformer-no-variance"): True,
+        (5, "transformer-no-return"): True,
+        (5, "transformer-no-variance"): False,
+        (22, "transformer-no-return"): False,
+        (22, "transformer-no-variance"): False,
     }
 
 
@@ -151,3 +168,8 @@ def test_command_prints_the_answer(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert printed.startswith("simulated data, expanding window")
     assert "wins" in printed
+
+    inputs = pairs_of({1: dict.fromkeys(ABLATIONS, (-0.1, 0.001))})
+    inputs.to_csv(tmp_path / "pairs.csv", index=False)
+    main([str(tmp_path / "pairs.csv"), "--ablations"])
+    assert "input_helps" in capsys.readouterr().out

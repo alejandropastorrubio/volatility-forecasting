@@ -63,8 +63,16 @@ NETWORKS = {
     "linear": ("neural", "LinearNetwork"),
     "lstm": ("neural", "LSTMNetwork"),
     "transformer": ("transformer", "TransformerNetwork"),
+    "transformer-no-return": ("transformer", "TransformerNetwork"),
+    "transformer-no-variance": ("transformer", "TransformerNetwork"),
 }
 """Module and class of each network. PyTorch is imported when one is built."""
+
+FEWER_INPUTS = {
+    "transformer-no-return": ("log_variance",),
+    "transformer-no-variance": ("scaled_return",),
+}
+"""What the ablations read of each day. Every other network reads all inputs."""
 
 MODELS = (*CLASSIC_MODELS, *NETWORKS)
 """Every name the command accepts, the slowest to train last."""
@@ -77,7 +85,8 @@ def build_model(name: str, seed: int = 0) -> Forecaster:
     neural = importlib.import_module("volforecast.models.neural")
     module, network = NETWORKS[name]
     found = importlib.import_module(f"volforecast.models.{module}")
-    return neural.NeuralForecaster(getattr(found, network), seed=seed)
+    features = FEWER_INPUTS.get(name, neural.FEATURES)
+    return neural.NeuralForecaster(getattr(found, network), seed, features)
 
 
 def model_builders(names: Sequence[str], network_seeds: int) -> Builders:
