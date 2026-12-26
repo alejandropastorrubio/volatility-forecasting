@@ -44,7 +44,7 @@ def draw_rivals(pairs: pd.DataFrame, asset: str) -> Figure:
     ]
     (data,), (window,) = chosen["data"].unique(), chosen["window"].unique()
     names = [name for _, models in GROUPS.values() for name in models]
-    figure = Figure(figsize=(9, 3.6), layout="constrained")
+    figure = Figure(figsize=(9, 4), layout="constrained")
     axes = figure.subplots(1, len(HORIZONS), sharey=True)
     for axis, horizon in zip(axes, HORIZONS, strict=True):
         rows = _rival_minus_transformer(chosen[chosen["horizon"] == horizon])
@@ -78,7 +78,8 @@ def draw_rivals(pairs: pd.DataFrame, asset: str) -> Figure:
         color=INK,
         fontsize=12,
     )
-    figure.supxlabel(
+    # A label of the middle panel, because a label of the figure would touch the legend.
+    axes[len(axes) // 2].set_xlabel(
         "left of zero: the other model is better  |  right: the transformer is better"
         f"\n95% intervals, {window} window",
         color=FAINT,
@@ -86,7 +87,8 @@ def draw_rivals(pairs: pd.DataFrame, asset: str) -> Figure:
     )
     figure.legend(
         *axes[0].get_legend_handles_labels(),
-        loc="outside right upper",
+        loc="outside lower center",
+        ncols=len(GROUPS),
         frameon=False,
         fontsize=9,
     )
