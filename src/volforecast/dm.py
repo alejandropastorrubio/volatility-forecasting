@@ -30,6 +30,9 @@ this project:
   comes out too small. The autocorrelation of the loss differences does not
   reveal it: the noise of each day hides it.
 
+From 528 days on, the second cap is the lowest limit at every horizon up to 22
+days, so the horizon no longer changes the test.
+
 ``python -m volforecast.dm_simulation`` measures how often the test rejects when
 two models are equally good, next to the textbook version.
 """

@@ -97,7 +97,7 @@ def test_the_baseline_has_no_difference_and_no_p_value(results):
 def test_period_results_match_a_calculation_by_hand(
     results, forecasts, turbulent, period
 ):
-    """At 22 days, where both tests treat the overlap differently than at 1."""
+    """At 22 days, where the confidence set uses longer blocks than at 1."""
     table = forecasts[forecasts["horizon"] == 22].set_index("date")
     losses = pd.DataFrame(
         {
@@ -117,7 +117,6 @@ def test_period_results_match_a_calculation_by_hand(
         difference = losses[name] - losses["har"]
         assert row["difference"] == pytest.approx(difference[inside].mean())
         test = diebold_mariano(masked[name], masked["har"], horizon=22)
-        assert test.p_value != diebold_mariano(masked[name], masked["har"], 1).p_value
         assert row["dm_p_value"] == pytest.approx(test.p_value, rel=1e-6)
         assert row["mcs_p_value"] == in_set[name]
 
