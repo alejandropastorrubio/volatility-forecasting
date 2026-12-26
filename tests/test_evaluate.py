@@ -523,14 +523,14 @@ def test_the_command_has_the_four_splits_of_the_protocol():
     }
 
 
-@pytest.mark.parametrize("window", evaluate.SPLITS)
-def test_git_ignores_the_daily_forecasts(window):
+@pytest.mark.parametrize("folder", ["results/bitcoin/expanding", "anywhere", "."])
+def test_git_ignores_the_daily_forecasts(folder):
     """They hold a daily series made from prices that must not be published."""
     root = Path(__file__).parents[1]
     if shutil.which("git") is None or not (root / ".git").exists():
         pytest.skip("not a git checkout")
     for name, status in (("forecasts.csv", 0), ("results.csv", 1)):
-        command = ["git", "check-ignore", "-q", f"results/bitcoin/{window}/{name}"]
+        command = ["git", "check-ignore", "-q", f"{folder}/{name}"]
         assert subprocess.run(command, cwd=root).returncode == status
 
 
