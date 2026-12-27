@@ -92,4 +92,38 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 - [x] **V17. Write-up** with figures: question, data, method, results and limits.
   Needs: V15c and V16. Files: `docs/write-up.md`.
 - [x] **V18. Licence.** MIT for the code, by Alejandro's decision of 24 December 2026. The prices keep their own licence.
-- [ ] **V21. More assets.** One asset cannot answer the research question. Needs Alejandro: request access to VOLARE and read its terms, or choose a fallback in `docs/data-sources.md`.
+
+## More assets
+
+One asset cannot answer the research question. These items follow the decisions of 27 December 2026 in `docs/decisions/`.
+
+- [ ] **V21. Load VOLARE.** Log in, download the three files, check them and give the price interface with `rv5` as the variance. The login comes from `VOLARE_USERNAME` and `VOLARE_PASSWORD`. Report gaps, broken days and assets, as `download.py` does.
+  Needs: V4. Files: `src/volforecast/volare.py`, `tests/test_volare.py`, `docs/data-sources.md`, `README.md` for the source.
+  Done when: a made-up ZIP of the same shape goes through it in the tests, no test touches the network, a test with a false password finds it in no output, and git ignores the files. If the two variables are set, the journal gives the real counts. If not, it says so.
+- [ ] **V23. HAR on logarithms.** The same three averages, on the logarithm of the variance, with a correction so that the forecast of the variance is not too low on average. In the evaluation command it is called `har-log`.
+  Needs: V10. Files: `src/volforecast/models/har_log.py`, `tests/test_har_log.py`.
+  Done when: it recovers known coefficients from simulated data, its mean forecast is close to the mean target there, and a leak test passes.
+- [ ] **V24. Protocol for many assets.** Written and merged before any two models are compared on VOLARE. It fixes the assets, the splits, the rule for broken days, one network for each asset or one for all, how the answers of 50 assets become one, and the correction for testing many. It also sets a budget: the four Bitcoin runs with their ablations took two and a half hours on four cores for one asset, so 50 assets do not fit in a run without fewer refits, fewer seeds or a shared network.
+  Needs: nothing. Files: `docs/protocol-many-assets.md`.
+  Done when: a peer has tried to break the rule for the answer, and the time of one refit on 40 assets is measured on simulated prices.
+- [ ] **V25. One network for many assets.** Train the networks on all the assets of a group at once, each asset on its own scale. More data is where a transformer should gain.
+  Needs: V13 and V24. Files: `src/volforecast/models/pooled.py`, `src/volforecast/walkforward.py`, tests.
+  Done when: on simulated assets a leak test passes, for the days and between assets, and the time of a refit is within the budget of V24.
+- [ ] **V26. Results on 50 assets.**
+  Needs: V21 with the real files, V23, V24 and V25. Files: `results/volare/`.
+  Done when: the runs of the protocol are published with their commands, and the answer follows its rule, whatever it is.
+- [ ] **V29. Two ideas on Bitcoin, as exploration.** A transformer with its size chosen on the first 1,000 days only, and the plain average of the forecasts of the transformer and `har-log`.
+  Needs: V23. Files: `src/volforecast/evaluate.py`, `results/bitcoin/exploratory/`, `docs/write-up.md`.
+  Done when: both are in a table of their own that says they were thought of after the first answer, and the first answer does not change.
+
+## The front of the project
+
+- [ ] **V27. A README that explains itself.** The answer in one sentence and one picture that anybody can read in ten seconds. Then a drawing of what a volatility forecast is, made from simulated prices and labelled as such, and a drawing of how the race works: train, forecast, move on. Badges for CI and the licence.
+  Needs: nothing. Files: `README.md`, `docs/images/`, `src/volforecast/figures.py`.
+  Done when: a peer who has not read the code can explain the project from the first screen, each picture has a command that draws it, no picture shows a daily series of real prices, and the file stays under 80 lines.
+- [ ] **V28. A page to explore the results.** One static page: pick a horizon, a run and two models, and see the gap, its interval and in plain words what it means. It reads the tables in `results/`.
+  Needs: V27, for the pictures and the tone. Files: `web/`, `src/volforecast/export.py`, a test that the page's data match the tables.
+  Done when: it works at 375 pixels, with a keyboard, with no server and no external script, and every number on it is in a published table.
+- [ ] **V30. The page online.** A workflow that publishes `web/` on GitHub Pages.
+  Needs: V28. Files: `.github/workflows/pages.yml`.
+  Done when: the workflow is ready, and the journal asks Alejandro to set the source of Pages to "GitHub Actions" in the repository settings.

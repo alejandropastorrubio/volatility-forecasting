@@ -2,15 +2,15 @@
 
 **Choice:** one-minute BTC/USD prices from the Bitstamp exchange, published on GitHub as [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data). It is the only source found that has intraday prices, covers more than ten years, comes with a licence that allows publishing results and data, and can be downloaded from the environment where this project runs.
 
-It is one asset, and the research question needs several. The best source with several assets is VOLARE, but its host is blocked here and its terms have not been read. That needs a decision from Alejandro, described below.
+It is one asset, and the research question needs several. [VOLARE](decisions/2026-12-27-volare.md) was accepted for that on 27 December 2026.
 
-All pages were read on 23 December 2026, except the two marked below, read on 24 December.
+All pages were read on 23 December 2026, except the ones marked with another date.
 
 ## What the download script builds
 
 **Now (V4).** Download the two Bitstamp files at a fixed commit, check them against a recorded SHA-256, and build daily open, high, low and close. Realised variance (V6) comes from the same minutes. The repository gets the script and no prices.
 
-**Once `volare.unime.it` is allowed and its terms are read.** Add daily prices and realised variance for US equities, currency pairs and futures. If the terms rule it out, the next candidates are LSE Data and then Binance.
+**Next (V21).** Daily prices and realised variance for 40 US shares, five currency pairs and five futures, from VOLARE.
 
 Until then, a result on this data is a result about Bitcoin on one exchange, and must be written up that way.
 
@@ -112,7 +112,7 @@ How each page was read matters, because most providers are blocked from this env
 | Source | Data | Licence or terms | Read | What it says |
 | --- | --- | --- | --- | --- |
 | Bitstamp, by ff137 | BTC/USD, 1 minute, from 2012 | [DATA_LICENSE](https://github.com/ff137/bitstamp-btcusd-minute-data/blob/main/DATA_LICENSE) | Opened | CC BY-SA 4.0 and CC BY 4.0. Results and data may be published with attribution. |
-| VOLARE | 40 US equities from 2015, 5 currency pairs and 5 futures from 2009: daily open, high, low, close and realised variance | [volare.unime.it](https://volare.unime.it/), [paper](https://arxiv.org/abs/2602.19732) | Excerpt, terms not found | Coverage and columns come from excerpts of papers that use it. They say it has its own terms of use, and that the raw ticks, from Kibot, cannot be shared. |
+| VOLARE | 40 US equities from 2015, 5 currency pairs and 5 futures from 2009: daily open, high, low, close and realised variance | [volare.unime.it](https://volare.unime.it/), [paper](https://arxiv.org/abs/2602.19732) | Site and the README of each file opened on 27 December, paper not read | For research and analysis, with a citation in any publication. No licence and nothing about sharing the files, so they are not shared here. Needs a free account. |
 | LSE Data (London Strategic Edge, not the London Stock Exchange) | US shares, currencies and crypto, 1 minute, last ten years on the free plan, with a key | [README, "Licence"](https://github.com/londonstrategicedge/lse-data#licence), [full terms](https://londonstrategicedge.com/terms) | README opened, full terms not read | Own research and model training allowed, also commercial. Data may not be redistributed. The README does not mention publishing results. |
 | Binance | Crypto pairs, from 1 second | [Dataset terms 1.1](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md), [FAQ](https://github.com/binance/binance-public-data/blob/master/FAQ.md) | Opened | CC BY-NC-SA 4.0. Non-commercial charts and aggregate statistics may be published. Hosting the files for others may not. |
 | Kraken | Crypto pairs, 1 minute, from the start of each market | [API guide](https://docs-legacy.kraken.com/api/docs/guides/global-intro/), [terms](https://www.kraken.com/legal/global-terms) | Excerpt | Commercial use of market data needs permission. The general terms forbid distributing its content. |
@@ -125,18 +125,17 @@ How each page was read matters, because most providers are blocked from this env
 | Deutsche Börse on AWS | Xetra and Eurex, 1 minute | [AWS registry](https://registry.opendata.aws/deutsche-boerse-pds/) | Excerpt, licence not found | No longer maintained. |
 | Federal Reserve H.10, on FRED | Exchange rates, one value a day | [EUR/USD series](https://fred.stlouisfed.org/series/DEXUSEU) | Excerpt | Public domain, citation requested. No high, low or intraday prices, so no good variance measure. |
 
-## Needs Alejandro
+## If VOLARE stops being an option
 
-1. **Request access to VOLARE and read its terms.** More assets are still wanted, and its terms are not known yet. If they allow this use, allow `volare.unime.it` in the network settings of the environment so that a worker can download the data. The files may turn out to sit on another host.
-2. **If VOLARE's terms rule it out,** choose between:
-   - **LSE Data:** allow `londonstrategicedge.com` for the terms and `download.londonstrategicedge.com` for the data, create a free account and set its key as `LSE_API_KEY`. Where the company gets its data has not been checked.
-   - **Binance:** allow `data.binance.vision`. Read its terms first. Data sent to a cloud or AI provider is allowed only if the provider does not keep it or train on it, and this project runs in AI sessions. Results adapted from the data would have to be CC BY-NC-SA 4.0.
+- **LSE Data:** allow `londonstrategicedge.com` for the terms and `download.londonstrategicedge.com` for the data, create a free account and set its key as `LSE_API_KEY`. Where the company gets its data has not been checked.
+- **Binance:** allow `data.binance.vision`. Read its terms first. Data sent to a cloud or AI provider is allowed only if the provider does not keep it or train on it, and this project runs in AI sessions. Results adapted from the data would have to be CC BY-NC-SA 4.0.
 
 ## Which hosts can be reached
 
 Tested with `curl` from the project's environment on 23 December 2026. The tool that reads web pages has the same limits: it failed on `support.kraken.com` and `www.coinbase.com`, and no other blocked page was tried with it.
 
 - **Reachable:** `github.com`, `raw.githubusercontent.com`, `pypi.org`, `files.pythonhosted.org`.
-- **Blocked:** `volare.unime.it`, `londonstrategicedge.com`, `data.binance.vision`, `api.binance.com`, `api.kraken.com`, `api.exchange.coinbase.com`, `www.bitstamp.net`, `datafeed.dukascopy.com`, `www.histdata.com`, `stooq.com`, `www.alphavantage.co`, `query1.finance.yahoo.com`, `fred.stlouisfed.org`, `registry.opendata.aws`, `www.kaggle.com`, `zenodo.org`, `huggingface.co`, `arxiv.org`.
+- **Allowed since 27 December 2026:** `volare.unime.it`. The files come from the same host.
+- **Blocked:** `londonstrategicedge.com`, `data.binance.vision`, `api.binance.com`, `api.kraken.com`, `api.exchange.coinbase.com`, `www.bitstamp.net`, `datafeed.dukascopy.com`, `www.histdata.com`, `stooq.com`, `www.alphavantage.co`, `query1.finance.yahoo.com`, `fred.stlouisfed.org`, `registry.opendata.aws`, `www.kaggle.com`, `zenodo.org`, `huggingface.co`, `arxiv.org`.
 
 `download.londonstrategicedge.com` was not tested.
