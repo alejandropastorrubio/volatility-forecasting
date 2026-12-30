@@ -11,10 +11,10 @@ from volforecast.models.neural import (  # noqa: E402
     LSTMNetwork,
     NeuralForecaster,
     TrainingSettings,
-    _targets,
     daily_features,
     hold_out,
     qlike,
+    window_targets,
 )
 from volforecast.models.transformer import TransformerNetwork  # noqa: E402
 from volforecast.simulate import simulate_market  # noqa: E402
@@ -189,7 +189,7 @@ def test_a_window_ends_on_the_day_before_its_target_starts(history):
     model = quick(LinearNetwork)
     fitted = model._start(history)
     windows = fitted.windows(history)
-    targets = _targets(history, WINDOW)
+    targets = window_targets(history, WINDOW)
     scaled = fitted.scale.apply(history)
     assert len(windows) == len(targets) == len(history) - WINDOW + 1
     for sample in (0, 500, len(windows) - 1):
@@ -211,16 +211,18 @@ def test_training_and_validation_targets_share_no_day(history):
     changed = after(history, n_training)
     other, _ = hold_out(changed, 0.2, WINDOW)
     assert torch.equal(
-        _targets(other, WINDOW).nan_to_num(), _targets(training, WINDOW).nan_to_num()
+        window_targets(other, WINDOW).nan_to_num(),
+        window_targets(training, WINDOW).nan_to_num(),
     )
     # ... and those of the validation part see nothing else.
     changed = history.copy()
     changed.iloc[:n_training] = after(history, 0).iloc[:n_training]
     _, other = hold_out(changed, 0.2, WINDOW)
     assert torch.equal(
-        _targets(other, WINDOW).nan_to_num(), _targets(validation, WINDOW).nan_to_num()
+        window_targets(other, WINDOW).nan_to_num(),
+        window_targets(validation, WINDOW).nan_to_num(),
     )
-    assert _targets(validation, WINDOW).isfinite().any(dim=0).all()
+    assert window_targets(validation, WINDOW).isfinite().any(dim=0).all()
 
 
 def test_epochs_are_counted_on_the_held_out_split(history, monkeypatch):

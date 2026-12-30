@@ -1,4 +1,8 @@
-"""Run forecasters over walk-forward splits, and check that nothing looks ahead."""
+"""Run forecasters over walk-forward splits, and check that nothing looks ahead.
+
+``walk_forward`` runs models that learn from one asset, and ``walk_forward_group``
+models that learn from several at once.
+"""
 
 from collections.abc import Callable, Mapping, Sequence
 
@@ -13,6 +17,7 @@ from volforecast.types import (
     HORIZONS,
     PRICE_COLUMNS,
     Forecaster,
+    GroupForecaster,
     check_forecasts,
     check_history,
 )
@@ -39,37 +44,105 @@ def walk_forward(
     change or keep its copy without affecting other forecasts, and the copy has
     no link in memory to later days, which a slice of the full table would have.
     """
-    check_history(history)
-    folds = splits.folds(len(history), max(horizons))
-    targets = {
-        horizon: forward_mean_variance(history["variance"], horizon).to_numpy()
-        for horizon in horizons
-    }
-    values = history.to_numpy(dtype=float)
-    dates = history.index.to_numpy()
+    days = _Days(history, splits, horizons)
+    rows = []
+    for name, build in models.items():
+        for fold in splits.folds(len(history), max(horizons)):
+            model = build()
+            model.fit(days.seen_on(fold[0]))
+            for day in fold:
+                for horizon in horizons:
+                    forecast = float(model.predict(days.seen_on(day), horizon))
+                    rows.append(
+                        (asset, name, *days.judge(name, forecast, day, horizon))
+                    )
+    return _forecast_table(rows)
 
-    def seen_on(day: int) -> pd.DataFrame:
-        window = slice(splits.first_day(day), day + 1)
-        index = pd.DatetimeIndex(dates[window], name=history.index.name, copy=True)
-        return pd.DataFrame(values[window], index, list(HISTORY_COLUMNS), copy=True)
+
+def walk_forward_group(
+    histories: Mapping[str, pd.DataFrame],
+    models: Mapping[str, Callable[[], GroupForecaster]],
+    splits: WalkForward,
+    horizons: Sequence[int] = HORIZONS,
+) -> pd.DataFrame:
+    """Forecast every asset of a group with models that learn from all of them.
+
+    Each asset has forecasts on exactly the days that ``walk_forward`` gives it.
+    The refits follow the dates, not the positions, because assets can miss
+    different days: the first is on the first date with a forecast, and then one
+    every ``refit_every`` dates on which any asset has one. A model is fitted on
+    what every asset had shown by the end of that date.
+    """
+    days = {name: _Days(table, splits, horizons) for name, table in histories.items()}
+    made_on = {}
+    for asset, history in histories.items():
+        folds = splits.folds(len(history), max(horizons))
+        made_on[asset] = history.index[folds[0].start : folds[-1].stop]
+    calendar = pd.DatetimeIndex(np.unique(np.concatenate(list(made_on.values()))))
 
     rows = []
     for name, build in models.items():
-        for days in folds:
+        for first in range(0, len(calendar), splits.refit_every):
+            fold = calendar[first : first + splits.refit_every]
             model = build()
-            model.fit(seen_on(days[0]))
-            for day in days:
-                date = history.index[day]
-                for horizon in horizons:
-                    forecast = float(model.predict(seen_on(day), horizon))
-                    if not (np.isfinite(forecast) and forecast > 0):
-                        raise ValueError(
-                            f"{name} forecast {forecast} for {horizon} days on "
-                            f"{date.date()}: it must be finite and above zero"
-                        )
-                    realised = targets[horizon][day]
-                    rows.append((asset, date, horizon, name, forecast, realised))
-    return check_forecasts(pd.DataFrame(rows, columns=list(FORECAST_COLUMNS)))
+            model.fit(
+                {asset: of.seen_on(of.last(fold[0])) for asset, of in days.items()}
+            )
+            for asset, of in days.items():
+                for date in made_on[asset].intersection(fold):
+                    day = of.last(date)
+                    for horizon in horizons:
+                        forecast = float(model.predict(asset, of.seen_on(day), horizon))
+                        judged = of.judge(name, forecast, day, horizon)
+                        rows.append((asset, name, *judged))
+    return _forecast_table(rows)
+
+
+class _Days:
+    """One asset: what a model may see on each day, and what came after it."""
+
+    def __init__(
+        self, history: pd.DataFrame, splits: WalkForward, horizons: Sequence[int]
+    ) -> None:
+        check_history(history)
+        self._splits = splits
+        self._dates = history.index
+        self._values = history.to_numpy(dtype=float)
+        self._targets = {
+            horizon: forward_mean_variance(history["variance"], horizon).to_numpy()
+            for horizon in horizons
+        }
+
+    def last(self, date: pd.Timestamp) -> int:
+        """Position of the last day up to ``date``."""
+        return int(self._dates.searchsorted(date, side="right")) - 1
+
+    def seen_on(self, day: int) -> pd.DataFrame:
+        """A copy of the days a model may see on ``day``, which is the last one."""
+        # In a group, an asset can have fewer days than a rolling window asks for.
+        window = slice(max(self._splits.first_day(day), 0), day + 1)
+        dates = self._dates.to_numpy()[window]
+        index = pd.DatetimeIndex(dates, name=self._dates.name, copy=True)
+        values = self._values[window]
+        return pd.DataFrame(values, index, list(HISTORY_COLUMNS), copy=True)
+
+    def judge(
+        self, model: str, forecast: float, day: int, horizon: int
+    ) -> tuple[pd.Timestamp, int, float, float]:
+        """Date, horizon, forecast and realised value, if the forecast is possible."""
+        date = self._dates[day]
+        if not (np.isfinite(forecast) and forecast > 0):
+            raise ValueError(
+                f"{model} forecast {forecast} for {horizon} days on "
+                f"{date.date()}: it must be finite and above zero"
+            )
+        return date, horizon, forecast, self._targets[horizon][day]
+
+
+def _forecast_table(rows: list[tuple]) -> pd.DataFrame:
+    columns = ["asset", "model", "date", "horizon", "forecast", "realised"]
+    table = pd.DataFrame(rows, columns=columns)
+    return check_forecasts(table[list(FORECAST_COLUMNS)])
 
 
 def check_no_look_ahead(

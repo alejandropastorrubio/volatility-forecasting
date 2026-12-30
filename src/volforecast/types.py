@@ -1,12 +1,13 @@
 """The interfaces every module of the project shares.
 
-Four tables and one protocol:
+Four tables and two protocols:
 
 - prices: one DataFrame per asset with the columns in ``PRICE_COLUMNS``.
 - variance: a Series of daily variance, not annualised, on the same dates.
 - history: prices plus a ``variance`` column. It is all a model may see.
 - forecasts: one row per forecast, with the columns in ``FORECAST_COLUMNS``.
-- ``Forecaster``: what a model must implement.
+- ``Forecaster``: what a model of one asset must implement.
+- ``GroupForecaster``: the same for a model that learns from several assets.
 
 Returns are natural-log returns as decimals, so a 1% daily move has variance
 0.0001. Dates are timezone-naive, at midnight and strictly ascending.
@@ -20,6 +21,7 @@ The ``check_*`` functions raise ``ValueError`` with the first problem they find
 and return their argument, so they can wrap an expression.
 """
 
+from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
 
 import numpy as np
@@ -57,6 +59,23 @@ class Forecaster(Protocol):
         ``history`` may be longer than the one passed to ``fit``: parameters
         stay fixed between refits while the data moves on.
         """
+        ...
+
+
+@runtime_checkable
+class GroupForecaster(Protocol):
+    """A model that learns from every asset of a group at once.
+
+    The rules of ``Forecaster`` hold for every history. All of them end on the
+    same date, or before it if an asset has no row for that date.
+    """
+
+    def fit(self, histories: Mapping[str, pd.DataFrame]) -> None:
+        """Estimate the parameters for every asset and horizon."""
+        ...
+
+    def predict(self, asset: str, history: pd.DataFrame, horizon: int) -> float:
+        """Forecast one asset from its own history, as ``Forecaster`` does."""
         ...
 
 
