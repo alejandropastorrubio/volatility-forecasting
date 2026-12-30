@@ -488,6 +488,13 @@ def test_the_file_of_another_group_is_refused(tables, tmp_path):
         clean_futures(tables["forex"], tmp_path)
 
 
+@pytest.mark.parametrize("column", ["date", "symbol"])
+def test_a_row_without_its_asset_or_its_day_is_refused(tables, tmp_path, column):
+    tables["futures"].loc[3, column] = None
+    with pytest.raises(VolareError, match="without its asset or its day"):
+        clean_futures(tables["futures"], tmp_path)
+
+
 def test_a_file_without_a_valid_row_is_refused(tables, tmp_path):
     with pytest.raises(VolareError, match="no valid row"):
         clean_futures(tables["futures"].assign(rv5=0.0), tmp_path)

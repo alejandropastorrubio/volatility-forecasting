@@ -228,6 +228,8 @@ def read_archive(path: Path) -> pd.DataFrame:
     if missing:
         raise VolareError(f"{path.name} lacks the columns {sorted(missing)}")
     table = table[list(_COLUMNS)].rename(columns=_COLUMNS)
+    if table[["date", "asset"]].isna().any(axis=None):
+        raise VolareError(f"{path.name} has a row without its asset or its day")
     table["date"] = pd.to_datetime(table["date"], format="%Y-%m-%d")
     return table
 
