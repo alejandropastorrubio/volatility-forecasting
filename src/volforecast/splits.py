@@ -77,3 +77,11 @@ ROLLING_2000 = WalkForward("rolling", train_days=2000, refit_every=66)
 It never replaces the main one. The first forecast is 1,000 days later, so
 compare the two only on the days they share.
 """
+
+EXPANDING_YEARLY = WalkForward("expanding", train_days=1000, refit_every=252)
+ROLLING_YEARLY = WalkForward("rolling", train_days=1000, refit_every=252)
+"""The splits for many assets, chosen before any two models were compared on them.
+
+252 days is a year of trading. A refit every quarter, as above, would take four
+times as long, and training a network on 40 assets is already slow.
+"""

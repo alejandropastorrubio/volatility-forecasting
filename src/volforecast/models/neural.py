@@ -99,7 +99,8 @@ class NeuralForecaster:
     def predict(self, history: pd.DataFrame, horizon: int) -> float:
         if self._fitted is None:
             raise RuntimeError("call fit before predict")
-        with reproducible(self.seed):
+        # A trained network draws no random numbers, and fixing the seed is slow.
+        with one_thread():
             return self._fitted.forecast(history, horizon)
 
     def _count_epochs(self, training: pd.DataFrame, validation: pd.DataFrame) -> int:
@@ -346,16 +347,22 @@ def qlike(log_forecast: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
 
 @contextmanager
 def reproducible(seed: int) -> Iterator[None]:
-    """Fix the seed and use one thread, then restore what the caller had.
+    """Fix the seed and use one thread, then restore what the caller had."""
+    with torch.random.fork_rng(devices=[]), one_thread():
+        torch.manual_seed(seed)
+        yield
+
+
+@contextmanager
+def one_thread() -> Iterator[None]:
+    """Use one thread, then restore what the caller had.
 
     The order in which threads add numbers changes the last digits, so a result
     would depend on the machine's cores. One thread is also fast enough here.
     """
     threads = torch.get_num_threads()
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(seed)
-        torch.set_num_threads(1)
-        try:
-            yield
-        finally:
-            torch.set_num_threads(threads)
+    torch.set_num_threads(1)
+    try:
+        yield
+    finally:
+        torch.set_num_threads(threads)
