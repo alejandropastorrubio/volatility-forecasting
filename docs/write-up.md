@@ -62,7 +62,7 @@ The last step was a [cap on one setting](../src/volforecast/dm.py). It was chose
 
 ## Results
 
-![QLIKE of each model minus that of the transformer, with 95% intervals. The regression fitted on QLIKE, the linear network and the LSTM are left of zero, which means better than the transformer.](transformer-against-others.png)
+![QLIKE of each model minus that of the transformer, with 95% intervals. The regression fitted on QLIKE, the linear network and the LSTM are left of zero, which means better than the transformer.](images/transformer-against-others.png)
 
 The table holds the QLIKE of the transformer minus that of each rival. Below zero, the transformer is better. The p-value is in brackets.
 
@@ -166,9 +166,8 @@ uv run --group neural python -m volforecast.evaluate --data bitcoin --window exp
   --models transformer transformer-no-return transformer-no-variance
 uv run python -m volforecast.verdict results/bitcoin/ablations/pairs.csv --ablations
 
-# The figure, and the questions asked in hindsight
-uv run python -m volforecast.figures results/bitcoin/expanding/pairs.csv \
-  --out docs/transformer-against-others.png
+# The figure and the pictures of the README, and the questions asked in hindsight
+uv run python -m volforecast.figures
 uv run python -m volforecast.hindsight results/bitcoin/expanding/forecasts.csv
 ```
 
