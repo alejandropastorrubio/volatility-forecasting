@@ -2,6 +2,54 @@
 
 Newest first. One entry per run of the daily agent.
 
+## 2026-12-30: 50 assets load, their protocol is fixed, and the project has a front
+
+Third run, with four workers. This entry was written before any two models were compared on the 50 assets, and it goes into `main` with their protocol. The results come in an entry of their own. No decision file was pending.
+
+**What changed.** Every piece was checked by a worker other than its author, with cases of their own.
+
+| Piece | Built by | Checked by |
+| --- | --- | --- |
+| V21 load VOLARE | worker 2 | workers 3 and 4 |
+| V23 HAR on logarithms | worker 3 | worker 4 |
+| V24 protocol for 50 assets, and its rule as code | worker 1 | worker 4 |
+| V25 one network for many assets | worker 1 | worker 4 |
+| V27 README and pictures | worker 4 | worker 1 |
+| V28 page to explore the results | worker 4 | worker 2 |
+| V30 workflow for the page | worker 2 | worker 1 |
+| Cheaper forecasts | worker 2 | worker 1 |
+| The command of V26, not yet run on real prices | worker 1 | worker 2 |
+
+**VOLARE, with the real files.** The login works from here. The three files hold 119,800 days of 40 stocks, 22,132 of five futures and 22,283 of five exchange rates, up to 30 November 2026. No row is missing, repeated or contradictory. On 13 days the low is far below everything else, and in two of them, both of gold in 2009, the variance has the spike too. The protocol leaves those two out. Command: `uv run python -m volforecast.volare`.
+
+**The rule for 50 assets was tried on simulated losses first, and changed because of it.**
+
+- A plain t-test that counts each asset on each day as separate evidence says that the transformer is worse in 84.5% to 90.0% of the samples in which all models are equal. So the losses are averaged over the assets first, and one daily series is tested.
+- The first version of the rule used two-sided tests. It made fewer mistakes than it is allowed to and missed most transformers that were a bit better. The final version gives each claim, winning and losing, its own 5%. In the hardest case, level with the best rival, it says by mistake that the transformer wins in 1.2% to 2.8% of the samples.
+- It still misses small gaps. One of 0.015 in QLIKE is found in 20% of the samples, and one of 0.026 in 97.5%. So "cannot tell" does not mean equal. Command: `uv run python -m volforecast.panel_simulation`.
+
+**Caught by a checker.**
+
+- The rule skipped a rival with a missing p-value, so a failed test would have counted as a rival beaten. Now it stops.
+- The file names of the 50-asset forecasts were not ignored by git. They hold the daily variance of VOLARE, which must not be shared. Now they are ignored in any folder, with a test.
+- A password with an odd character could have shown up in an error of the download. Now every error there gives only its type, and a test uses false passwords to look for them in the output.
+
+**Worth knowing next time.**
+
+- With one asset, the pooled network is the network of that asset, and the pooled HAR is `har-log`. Only the data changes.
+- PyTorch takes longer to fix a seed than to forecast. Without that, with one pass for the three horizons and with cheaper checks, a network forecasts about four times faster and every digit is the same.
+- The full test suite takes 67 seconds instead of 170 with `uv run --locked --group neural --with pytest-xdist pytest -q -n 4` and `OMP_NUM_THREADS=1`. It adds nothing to the lockfile. When several workers run it at once it takes five minutes or more, so run the files you touched and then the whole suite once.
+- `nice` does nothing between background commands here, because the kernel shares the processor by session. Writing a number to `/proc/<pid>/autogroup` does.
+- VOLARE replaces its files at the start of each month and keeps no old version. The loader cuts them at 30 November 2026 and compares them with a recorded SHA-256.
+
+**New dependency.** None.
+
+**Not verified.** The deployment of the page has not run, because Pages is off. The papers behind the methods were not read. How noisy the errors of the models are on real prices is not known, so the error rates of the rule are those of a simulation.
+
+**Next.** V26, the main run on the 50 assets, starts from the commit that holds this entry. V29, two ideas on Bitcoin, is training.
+
+**Needs Alejandro.** Turn on the page: Settings, Pages, Source, "GitHub Actions". The next merge into `main` then publishes `web/`, and the README can link to it.
+
 ## 2026-12-26: first results on Bitcoin
 
 Second run, with three workers. The four decisions of 24 December are applied, and the comparison ran on real prices for the first time.

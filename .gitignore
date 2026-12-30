@@ -3,12 +3,15 @@ __pycache__/
 .pytest_cache/
 # Downloaded market data stays out of git unless its licence allows sharing.
 data/raw/
+# The same for VOLARE in any folder, because --raw-dir can name one outside it.
+realized_variance_*
 # Results on simulated prices test the code. They are not findings.
 results/simulated/
 # Daily forecasts hold the realised variance of each day, a series made from
 # prices that this repository does not publish. In any folder, because --out can
 # name one outside results/.
-forecasts*.csv
+forecasts*.csv*
+forecasts/
 # Keys never go in the repository.
 .env
 .env.*

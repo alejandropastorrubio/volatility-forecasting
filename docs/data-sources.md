@@ -2,17 +2,17 @@
 
 **Choice:** one-minute BTC/USD prices from the Bitstamp exchange, published on GitHub as [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data). It is the only source found that has intraday prices, covers more than ten years, comes with a licence that allows publishing results and data, and can be downloaded from the environment where this project runs.
 
-It is one asset, and the research question needs several. [VOLARE](decisions/2026-12-27-volare.md) was accepted for that on 27 December 2026.
+It is one asset, and the research question needs several. [VOLARE](decisions/2026-12-27-volare.md) was accepted for that on 27 December 2026, and [its files load now](#volare). No model has run on them yet.
 
 All pages were read on 23 December 2026, except the ones marked with another date.
 
 ## What the download script builds
 
-**Now (V4).** Download the two Bitstamp files at a fixed commit, check them against a recorded SHA-256, and build daily open, high, low and close. Realised variance (V6) comes from the same minutes. The repository gets the script and no prices.
+**Bitcoin (V4).** Download the two Bitstamp files at a fixed commit, check them against a recorded SHA-256, and build daily open, high, low and close. Realised variance (V6) comes from the same minutes. The repository gets the script and no prices.
 
-**Next (V21).** Daily prices and realised variance for 40 US shares, five currency pairs and five futures, from VOLARE.
+**VOLARE (V21).** Log in, download three files and check them. They hold daily prices and realised variance for 40 US shares, five futures and five exchange rates. The repository gets the script and none of the data.
 
-Until then, a result on this data is a result about Bitcoin on one exchange, and must be written up that way.
+A result on the first one is a result about Bitcoin on one exchange, and must be written up that way.
 
 ## Licence of the chosen source
 
@@ -102,6 +102,54 @@ This fits the project rule that variance covers open to close: with no closing h
 
 A model that wins on Bitcoin may lose on equities. One asset cannot settle that.
 
+## VOLARE
+
+```bash
+uv run python -m volforecast.volare
+```
+
+downloads 43 MB and prints the counts, dates and shares in this section. It needs a free account, in the environment variables `VOLARE_USERNAME` and `VOLARE_PASSWORD`. No output of the script shows them.
+
+**Terms.** Research and analysis are allowed, with a citation in any publication. Nothing is said about sharing the files, so this repository holds neither them nor a daily series made from them. The citation they ask for is: Cipollini, F., Cruciani, G., Gallo, G. M., Insana, A., Otranto, E., & Spagnolo, F. (2026). VOLatility Archive for Realized Estimates (VOLARE). <https://doi.org/10.48550/arXiv.2602.19732>.
+
+**What is used.** Open, high, low, close and `rv5`, the sum of squared 5-minute returns inside the day. That is the measure this project computes for Bitcoin.
+
+| Group | Assets | Days of each asset | First day | Days that others in the group have and it lacks |
+| --- | --- | --- | --- | --- |
+| Stocks | 40 | 2,995 | 2 January 2015 | None |
+| Futures | C, CL, ES, GC, NG | 4,397 to 4,440 | 28 September 2009, ES two days later | C 47, GC 23, NG 8, CL 6, ES 4 |
+| Exchange rates | AUDUSD, EURUSD, GBPUSD, USDCAD, USDJPY | 4,455 to 4,458 | 25 September 2009, USDJPY three days later | 0 to 3 |
+
+No row has missing, repeated or contradictory values. The longest gap is nine calendar days, in gold (GC) in October 2009.
+
+### What a day is there
+
+From the [documentation of the site](https://volare.unime.it/documentation), read on 30 December 2026:
+
+- **Stocks:** from 9:30 to 16:05 in New York, five minutes past the close. Results that a company publishes just after 16:00 can enter that day. The ticks are cleaned of outliers first.
+- **Futures and exchange rates:** almost the whole day, from quotes, with no cleaning. The site says that odd days can appear.
+- **Left out by the publisher:** days with fewer than 40 observations or less than two hours of trading. That explains gaps.
+- **Prices are not adjusted for splits.** The move from one close to the next open is wrong on the day of a split. This project uses only the move from open to close, which is not affected.
+
+### Days that look broken
+
+The script reports them and keeps them. The protocol of each comparison says what to do with them.
+
+**A price far away and back.** On 13 days the low is at least 0.28 in logs, about 25%, below both the open and the close.
+
+- In two of them, gold on 29 September and 29 December 2009, the variance has the spike too. The second one alone is 60% of all the variance of gold.
+- In the other eleven, only the low is wrong: CL on 21 October, 13 November and 9 December 2009, GC on 17 November 2009, 24 February 2010 and 26 March 2018, NG on 27 October 2009, 16 November 2009 and 14 January 2010, ES on 29 March 2021 and GBPUSD on 4 June 2012. A model that reads highs and lows would be misled. One that reads the variance would not.
+
+**One real day that looks broken.** 21 April 2020 is 15.5% of all the variance of oil (CL). The price fell by about half within the day and stayed down, so it is not in the list.
+
+**Quiet days.** On 11 days the variance is under 5% of the median of the 22 days before: six in futures and five in exchange rates. All but one are holidays in the United States or Good Friday, when the session is short. The other is 14 July 2011 in GBPUSD.
+
+### When the files change
+
+VOLARE replaces its files at the start of each month and keeps no old version. The script leaves out every day after 30 November 2026 and compares the rest with a recorded SHA-256, to six significant digits. A new month changes nothing.
+
+If VOLARE corrects an old day, loading fails and says which group changed. Then run the command above, which still prints the report, and compare it with this page. To accept the new values, put the SHA-256 it prints in `volare.py` and run again every result that used the old ones. They cannot be repeated otherwise.
+
 ## Comparison
 
 How each page was read matters, because most providers are blocked from this environment:
@@ -112,7 +160,7 @@ How each page was read matters, because most providers are blocked from this env
 | Source | Data | Licence or terms | Read | What it says |
 | --- | --- | --- | --- | --- |
 | Bitstamp, by ff137 | BTC/USD, 1 minute, from 2012 | [DATA_LICENSE](https://github.com/ff137/bitstamp-btcusd-minute-data/blob/main/DATA_LICENSE) | Opened | CC BY-SA 4.0 and CC BY 4.0. Results and data may be published with attribution. |
-| VOLARE | 40 US equities from 2015, 5 currency pairs and 5 futures from 2009: daily open, high, low, close and realised variance | [volare.unime.it](https://volare.unime.it/), [paper](https://arxiv.org/abs/2602.19732) | Site and the README of each file opened on 27 December, paper not read | For research and analysis, with a citation in any publication. No licence and nothing about sharing the files, so they are not shared here. Needs a free account. |
+| VOLARE | 40 US equities from 2015, 5 currency pairs and 5 futures from 2009: daily open, high, low, close and realised variance | [volare.unime.it](https://volare.unime.it/), [paper](https://arxiv.org/abs/2602.19732) | Site and the README of each file opened on 27 December, documentation on 30 December, paper not read | For research and analysis, with a citation in any publication. No licence and nothing about sharing the files, so they are not shared here. Needs a free account. |
 | LSE Data (London Strategic Edge, not the London Stock Exchange) | US shares, currencies and crypto, 1 minute, last ten years on the free plan, with a key | [README, "Licence"](https://github.com/londonstrategicedge/lse-data#licence), [full terms](https://londonstrategicedge.com/terms) | README opened, full terms not read | Own research and model training allowed, also commercial. Data may not be redistributed. The README does not mention publishing results. |
 | Binance | Crypto pairs, from 1 second | [Dataset terms 1.1](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md), [FAQ](https://github.com/binance/binance-public-data/blob/master/FAQ.md) | Opened | CC BY-NC-SA 4.0. Non-commercial charts and aggregate statistics may be published. Hosting the files for others may not. |
 | Kraken | Crypto pairs, 1 minute, from the start of each market | [API guide](https://docs-legacy.kraken.com/api/docs/guides/global-intro/), [terms](https://www.kraken.com/legal/global-terms) | Excerpt | Commercial use of market data needs permission. The general terms forbid distributing its content. |

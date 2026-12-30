@@ -1,12 +1,13 @@
 """The interfaces every module of the project shares.
 
-Four tables and one protocol:
+Four tables and two protocols:
 
 - prices: one DataFrame per asset with the columns in ``PRICE_COLUMNS``.
 - variance: a Series of daily variance, not annualised, on the same dates.
 - history: prices plus a ``variance`` column. It is all a model may see.
 - forecasts: one row per forecast, with the columns in ``FORECAST_COLUMNS``.
-- ``Forecaster``: what a model must implement.
+- ``Forecaster``: what a model of one asset must implement.
+- ``GroupForecaster``: the same for a model that learns from several assets.
 
 Returns are natural-log returns as decimals, so a 1% daily move has variance
 0.0001. Dates are timezone-naive, at midnight and strictly ascending.
@@ -20,6 +21,7 @@ The ``check_*`` functions raise ``ValueError`` with the first problem they find
 and return their argument, so they can wrap an expression.
 """
 
+from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
 
 import numpy as np
@@ -39,6 +41,10 @@ class Forecaster(Protocol):
 
     ``history`` has the columns in ``HISTORY_COLUMNS``. Its last row is day t,
     and the caller never passes anything later.
+
+    A model that forecasts several horizons in one pass can also have
+    ``predict_all(history, horizons)``, with the list of the same forecasts. The
+    walk-forward uses it when it is there, to save time.
 
     ``runtime_checkable`` only checks that the methods exist, not their
     signatures or results.
@@ -60,6 +66,23 @@ class Forecaster(Protocol):
         ...
 
 
+@runtime_checkable
+class GroupForecaster(Protocol):
+    """A model that learns from every asset of a group at once.
+
+    The rules of ``Forecaster`` hold for every history. All of them end on the
+    same date, or before it if an asset has no row for that date.
+    """
+
+    def fit(self, histories: Mapping[str, pd.DataFrame]) -> None:
+        """Estimate the parameters for every asset and horizon."""
+        ...
+
+    def predict(self, asset: str, history: pd.DataFrame, horizon: int) -> float:
+        """Forecast one asset from its own history, as ``Forecaster`` does."""
+        ...
+
+
 def check_dates(index: pd.Index) -> None:
     if not isinstance(index, pd.DatetimeIndex):
         raise ValueError("the index must be a DatetimeIndex")
@@ -67,7 +90,10 @@ def check_dates(index: pd.Index) -> None:
         raise ValueError("dates must be timezone-naive")
     if index.hasnans:
         raise ValueError("the index has missing dates")
-    if (index != index.normalize()).any():
+    # With numpy and not with index.normalize(), which takes ten times as long.
+    # This runs before every forecast, and there are hundreds of thousands.
+    dates = index.to_numpy()
+    if (dates != dates.astype("datetime64[D]")).any():
         raise ValueError("dates must be at midnight")
     if not index.is_unique:
         raise ValueError("the index has repeated dates")
@@ -86,11 +112,7 @@ def check_prices(prices: pd.DataFrame) -> pd.DataFrame:
 def check_variance(variance: pd.Series) -> pd.Series:
     """Check a daily variance series: dates, and finite values of zero or more."""
     check_dates(variance.index)
-    values = variance.to_numpy(dtype=float)
-    if not np.isfinite(values).all():
-        raise ValueError("variance has missing or infinite values")
-    if (values < 0).any():
-        raise ValueError("variance has negative values")
+    _check_variance_values(variance)
     return variance
 
 
@@ -112,7 +134,7 @@ def check_history(history: pd.DataFrame) -> pd.DataFrame:
     _check_columns(history, HISTORY_COLUMNS)
     check_dates(history.index)
     _check_ohlc(history)
-    check_variance(history["variance"])
+    _check_variance_values(history["variance"])
     return history
 
 
@@ -155,7 +177,8 @@ def _check_columns(table: pd.DataFrame, expected: tuple[str, ...]) -> None:
 
 
 def _check_ohlc(table: pd.DataFrame) -> None:
-    values = table.loc[:, list(PRICE_COLUMNS)].to_numpy(dtype=float)
+    # The columns are checked already, and the prices are the first ones.
+    values = table.iloc[:, : len(PRICE_COLUMNS)].to_numpy(dtype=float)
     if not np.isfinite(values).all():
         raise ValueError("prices have missing or infinite values")
     if (values <= 0).any():
@@ -165,3 +188,11 @@ def _check_ohlc(table: pd.DataFrame) -> None:
         raise ValueError("high is below open or close")
     if (low > np.minimum(open_, close)).any():
         raise ValueError("low is above open or close")
+
+
+def _check_variance_values(variance: pd.Series) -> None:
+    values = variance.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("variance has missing or infinite values")
+    if (values < 0).any():
+        raise ValueError("variance has negative values")

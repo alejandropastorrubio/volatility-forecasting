@@ -67,13 +67,15 @@ def make_run(
     # A forked copy of a process with threads can hang, and PyTorch starts some.
     context = get_context("spawn")
     with (
-        _one_thread_per_process(),
+        one_thread_per_process(),
         ProcessPoolExecutor(min(processes, len(jobs)), context) as pool,
     ):
         futures = {}
         for asset, name, seed in reversed(jobs):
             build = {name: builders[name, seed]}
-            future = pool.submit(_run_job, asset, histories[asset], build, splits)
+            future = pool.submit(
+                count_warnings, walk_forward, asset, histories[asset], build, splits
+            )
             futures[future] = (asset, name, seed)
         try:
             for future in as_completed(futures):
@@ -92,17 +94,14 @@ def make_run(
     return check_run(forecasts.assign(data=data, window=window)[list(RUN_COLUMNS)])
 
 
-def _run_job(
-    asset: str,
-    history: pd.DataFrame,
-    build: Mapping[str, Callable[[], Forecaster]],
-    splits: WalkForward,
+def count_warnings(
+    walk: Callable[..., pd.DataFrame], *arguments: object
 ) -> tuple[pd.DataFrame, list[str]]:
-    """The forecasts of one model and the text of every ``RuntimeWarning``."""
+    """What ``walk`` returns and the text of every ``RuntimeWarning`` it gave."""
     with warnings.catch_warnings(record=True) as caught:
         # By default Python shows a repeated warning only once.
         warnings.simplefilter("always", RuntimeWarning)
-        table = walk_forward(asset, history, build, splits)
+        table = walk(*arguments)
     messages = []
     for warning in caught:
         if issubclass(warning.category, RuntimeWarning):
@@ -195,7 +194,7 @@ def _targets(
 
 
 @contextmanager
-def _one_thread_per_process() -> Iterator[None]:
+def one_thread_per_process() -> Iterator[None]:
     """Make processes started inside do their linear algebra in one thread.
 
     Several threads would compete with the other processes. They also add

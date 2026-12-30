@@ -11,10 +11,10 @@ from volforecast.models.neural import (  # noqa: E402
     LSTMNetwork,
     NeuralForecaster,
     TrainingSettings,
-    _targets,
     daily_features,
     hold_out,
     qlike,
+    window_targets,
 )
 from volforecast.models.transformer import TransformerNetwork  # noqa: E402
 from volforecast.simulate import simulate_market  # noqa: E402
@@ -155,6 +155,29 @@ def test_walk_forward_does_not_look_ahead(network, history):
     check_no_look_ahead(run, table, dates=made_on[:-1])
 
 
+@each_network
+def test_one_pass_gives_the_same_forecasts_as_one_pass_per_horizon(network, history):
+    class OnePerHorizon:
+        """The same model without ``predict_all``, so that it is not used."""
+
+        def __init__(self):
+            self.model = quick(network)
+            self.fit, self.predict = self.model.fit, self.model.predict
+
+    models = {
+        "together": lambda: quick(network),
+        "one by one": OnePerHorizon,
+    }
+    splits = WalkForward("expanding", train_days=200, refit_every=10)
+    table = walk_forward("a", history.iloc[:240], models, splits)
+    together, one_by_one = (
+        table.loc[table["model"] == name, "forecast"].to_numpy() for name in models
+    )
+    assert len(together) == 19 * len(HORIZONS)
+    # To the last digit: assert_array_equal has no tolerance.
+    np.testing.assert_array_equal(together, one_by_one)
+
+
 def test_features_match_values_worked_out_by_hand():
     dates = pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
     prices = pd.DataFrame(
@@ -189,7 +212,7 @@ def test_a_window_ends_on_the_day_before_its_target_starts(history):
     model = quick(LinearNetwork)
     fitted = model._start(history)
     windows = fitted.windows(history)
-    targets = _targets(history, WINDOW)
+    targets = window_targets(history, WINDOW)
     scaled = fitted.scale.apply(history)
     assert len(windows) == len(targets) == len(history) - WINDOW + 1
     for sample in (0, 500, len(windows) - 1):
@@ -211,16 +234,18 @@ def test_training_and_validation_targets_share_no_day(history):
     changed = after(history, n_training)
     other, _ = hold_out(changed, 0.2, WINDOW)
     assert torch.equal(
-        _targets(other, WINDOW).nan_to_num(), _targets(training, WINDOW).nan_to_num()
+        window_targets(other, WINDOW).nan_to_num(),
+        window_targets(training, WINDOW).nan_to_num(),
     )
     # ... and those of the validation part see nothing else.
     changed = history.copy()
     changed.iloc[:n_training] = after(history, 0).iloc[:n_training]
     _, other = hold_out(changed, 0.2, WINDOW)
     assert torch.equal(
-        _targets(other, WINDOW).nan_to_num(), _targets(validation, WINDOW).nan_to_num()
+        window_targets(other, WINDOW).nan_to_num(),
+        window_targets(validation, WINDOW).nan_to_num(),
     )
-    assert _targets(validation, WINDOW).isfinite().any(dim=0).all()
+    assert window_targets(validation, WINDOW).isfinite().any(dim=0).all()
 
 
 def test_epochs_are_counted_on_the_held_out_split(history, monkeypatch):
