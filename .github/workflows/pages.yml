@@ -1,0 +1,41 @@
+# Publishes the folder web/ on GitHub Pages after every merge into main.
+#
+# It is skipped until somebody opens Settings > Pages in the repository and sets
+# the source to "GitHub Actions". After that, the next merge publishes the page.
+# To publish without a merge, use the "Run workflow" button in the Actions tab.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and a deployment that has started is left to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Without this, every merge would fail until Pages is turned on. The second
+    # part keeps a manual run on another branch from replacing the page.
+    if: github.event.repository.has_pages && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v5

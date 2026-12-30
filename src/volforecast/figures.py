@@ -28,6 +28,7 @@ from matplotlib.ticker import MaxNLocator
 
 from volforecast.evaluate import simulated_histories
 from volforecast.models.har import HAR
+from volforecast.panel import RIVALS
 from volforecast.splits import EXPANDING, WalkForward
 from volforecast.types import HORIZONS
 from volforecast.verdict import CHALLENGER, CLASSIC, judge
@@ -52,6 +53,15 @@ RUNS = {
 }
 """The runs of the protocol: folder, name and what the models learn from."""
 
+EVERYTHING = "all groups"
+SCOPES = {
+    EVERYTHING: ("All 50 assets", "each group counts the same"),
+    "stocks": ("40 stocks", "large US companies"),
+    "futures": ("5 futures", "corn, oil, S&P 500, gold, gas"),
+    "forex": ("5 exchange rates", "against the US dollar"),
+}
+"""The rows of the picture for many assets: scope in the table, name and detail."""
+
 ANSWERS = {
     "wins": ("AI model wins", NETWORK, INK),
     "cannot tell": ("Too close to call", NEUTRAL, INK),
@@ -74,26 +84,57 @@ def draw_answer(runs: Mapping[str, pd.DataFrame]) -> Figure:
     (data,) = tables["data"].unique()
     given = [answer for row in answers.values() for answer in row]
     years = f"{tables['first_day'].min()[:4]} to {tables['last_day'].max()[:4]}"
-
-    figure, axes = _canvas(height=4.3)
-    _headline(
-        figure,
+    return _draw_cells(
         f"The AI model wins {given.count('wins')} of {len(given)} comparisons",
         f"A transformer against {len(CLASSIC)} simple formulas. "
         f"{data.capitalize()} data, {years}",
+        {name: (*RUNS[name], row) for name, row in answers.items()},
     )
+
+
+def draw_many_assets(answers: pd.DataFrame) -> Figure:
+    """One cell per group and horizon, from the ``answers.csv`` of the main run.
+
+    The first row decides. The title says what it says, so it follows the table.
+    """
+    (data,) = answers["data"].unique()
+    table = answers.set_index(["scope", "horizon"])["answer"]
+    rows = {
+        scope: (title, detail, [table.loc[(scope, h)] for h in HORIZONS])
+        for scope, (title, detail) in SCOPES.items()
+    }
+    _, _, deciding = rows[EVERYTHING]
+    title = f"The AI model wins at {deciding.count('wins')} of {len(HORIZONS)} horizons"
+    source = {"simulated": "Simulated data", "volare": "VOLARE data"}[data]
+    return _draw_cells(
+        title,
+        f"A transformer against {len(RIVALS)} simple formulas on 50 assets. {source}",
+        rows,
+    )
+
+
+def _draw_cells(
+    title: str, subtitle: str, rows: Mapping[str, tuple[str, str, Sequence[str]]]
+) -> Figure:
+    """A row of cells for each entry: its name, a detail and one answer per horizon.
+
+    The first row is the one that decides, so its name is in bold.
+    """
+    given = [answer for *_, row in rows.values() for answer in row]
+    figure, axes = _canvas(height=4.3)
+    _headline(figure, title, subtitle)
     left, cell, gap = 2.42, 1.54, 0.04
     text = {"color": INK, "va": "center"}
     for column, horizon in enumerate(HORIZONS):
         middle = left + column * cell + (cell - gap) / 2
         words = f"{_days(horizon)} ahead"
         axes.text(middle, 3.3, words, fontsize=12, ha="center", **text)
-    for row, (name, (title, learns)) in enumerate(RUNS.items()):
-        y = 2.8 - 0.64 * row
-        weight = "bold" if row == 0 else "normal"
-        axes.text(0, y + 0.11, title, fontsize=12, weight=weight, **text)
-        axes.text(0, y - 0.12, learns, fontsize=11, **text | {"color": FAINT})
-        for column, answer in enumerate(answers[name]):
+    for number, (name, (heading, detail, answers)) in enumerate(rows.items()):
+        y = 2.8 - 0.64 * number
+        weight = "bold" if number == 0 else "normal"
+        axes.text(0, y + 0.11, heading, fontsize=12, weight=weight, **text)
+        axes.text(0, y - 0.12, detail, fontsize=11, **text | {"color": FAINT})
+        for column, answer in enumerate(answers):
             words, color, ink = ANSWERS[answer]
             x = left + column * cell
             _block(axes, x, y, cell - gap, 0.6, color)

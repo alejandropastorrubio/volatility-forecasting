@@ -12,7 +12,7 @@ on variance itself, which is lowest when the forecast is the conditional mean,
 so no correction is needed afterwards.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
@@ -81,79 +81,110 @@ class NeuralForecaster:
         self.settings = settings or TrainingSettings()
         self.epochs: int | None = None
         """Epochs used by the last ``fit``."""
-        self._fitted: _Fitted | None = None
+        self._fitted: ScaledNetwork | None = None
 
     def fit(self, history: pd.DataFrame) -> None:
         check_history(history)
         training, validation = hold_out(
             history, self.settings.validation_share, self.window
         )
-        with _reproducible(self.seed):
+        with reproducible(self.seed):
             self.epochs = self._count_epochs(training, validation)
-        with _reproducible(self.seed):
+        with reproducible(self.seed):
             fitted = self._start(history)
             for _ in self._train(fitted, history, self.epochs):
                 pass
         self._fitted = fitted
 
     def predict(self, history: pd.DataFrame, horizon: int) -> float:
+        return self.predict_all(history, (horizon,))[0]
+
+    def predict_all(
+        self, history: pd.DataFrame, horizons: Sequence[int]
+    ) -> list[float]:
         if self._fitted is None:
             raise RuntimeError("call fit before predict")
-        if horizon not in HORIZONS:
-            raise ValueError(f"horizon must be one of {HORIZONS}, got {horizon}")
-        if len(history) < self.window:
-            raise ValueError(f"predict needs at least {self.window} days")
-        recent = check_history(history.iloc[-self.window :])
-        with _reproducible(self.seed), torch.no_grad():
-            log_forecast = self._fitted.log_forecast(self._fitted.windows(recent))
-        return float(log_forecast[0, HORIZONS.index(horizon)].double().exp())
+        # A trained network draws no random numbers, and fixing the seed is slow.
+        with one_thread():
+            return self._fitted.forecast(history, horizons)
 
     def _count_epochs(self, training: pd.DataFrame, validation: pd.DataFrame) -> int:
         """Train on the first days and return the best epoch on the others."""
         fitted = self._start(training)
         windows = fitted.windows(validation)
-        targets = _targets(validation, self.window)
+        targets = window_targets(validation, self.window)
+        return best_epoch(
+            self._train(fitted, training, self.settings.max_epochs),
+            lambda: qlike(fitted.log_forecast(windows), targets),
+            self.settings.patience,
+        )
 
-        best_loss, best_epoch = np.inf, 1
-        for epoch in self._train(fitted, training, self.settings.max_epochs):
-            fitted.network.eval()
-            with torch.no_grad():
-                loss = qlike(fitted.log_forecast(windows), targets).item()
-            if loss < best_loss:
-                best_loss, best_epoch = loss, epoch
-            elif epoch - best_epoch >= self.settings.patience:
-                break
-        return best_epoch
-
-    def _start(self, history: pd.DataFrame) -> "_Fitted":
+    def _start(self, history: pd.DataFrame) -> "ScaledNetwork":
         """An untrained network and the scale of its inputs and outputs."""
         scale = InputScale.measure(history, self.features)
         network = self.network(self.window, len(self.features), len(HORIZONS))
-        return _Fitted(network.eval(), scale, self.window)
+        return ScaledNetwork(network.eval(), scale, self.window)
 
     def _train(
-        self, fitted: "_Fitted", history: pd.DataFrame, epochs: int
+        self, fitted: "ScaledNetwork", history: pd.DataFrame, epochs: int
     ) -> Iterator[int]:
         """Train in place and yield the number of each finished epoch."""
-        s = self.settings
         windows = fitted.windows(history)
-        targets = _targets(history, self.window)
-        optimiser = torch.optim.AdamW(
-            fitted.network.parameters(), lr=s.learning_rate, weight_decay=s.weight_decay
-        )
         # The last day has no target for any horizon.
-        n_samples = len(windows) - min(HORIZONS)
-        for epoch in range(1, epochs + 1):
-            fitted.network.train()
-            for batch in torch.randperm(n_samples).split(s.batch_size):
-                optimiser.zero_grad()
-                qlike(fitted.log_forecast(windows[batch]), targets[batch]).backward()
-                nn.utils.clip_grad_norm_(
-                    fitted.network.parameters(), s.max_gradient_norm
-                )
-                optimiser.step()
-            fitted.network.eval()
-            yield epoch
+        targets = window_targets(history, self.window)[: -min(HORIZONS)]
+        return train(
+            fitted.network,
+            lambda batch: fitted.log_forecast(windows[batch]),
+            targets,
+            epochs,
+            self.settings,
+        )
+
+
+def train(
+    network: nn.Module,
+    log_forecast: Callable[[torch.Tensor], torch.Tensor],
+    targets: torch.Tensor,
+    epochs: int,
+    settings: TrainingSettings,
+) -> Iterator[int]:
+    """Train a network in place and yield the number of each finished epoch.
+
+    ``targets`` has one row per sample. ``log_forecast`` maps the positions of
+    some samples to their forecasts, through the network.
+    """
+    optimiser = torch.optim.AdamW(
+        network.parameters(),
+        lr=settings.learning_rate,
+        weight_decay=settings.weight_decay,
+    )
+    for epoch in range(1, epochs + 1):
+        network.train()
+        for batch in torch.randperm(len(targets)).split(settings.batch_size):
+            optimiser.zero_grad()
+            qlike(log_forecast(batch), targets[batch]).backward()
+            nn.utils.clip_grad_norm_(network.parameters(), settings.max_gradient_norm)
+            optimiser.step()
+        network.eval()
+        yield epoch
+
+
+def best_epoch(
+    training: Iterator[int], validation_loss: Callable[[], torch.Tensor], patience: int
+) -> int:
+    """The epoch with the lowest loss on days the network does not train on.
+
+    It stops the training when ``patience`` epochs in a row have not lowered it.
+    """
+    lowest, best = np.inf, 1
+    for epoch in training:
+        with torch.no_grad():
+            loss = validation_loss().item()
+        if loss < lowest:
+            lowest, best = loss, epoch
+        elif epoch - best >= patience:
+            break
+    return best
 
 
 class LinearNetwork(nn.Module):
@@ -269,7 +300,7 @@ class InputScale:
 
 
 @dataclass(frozen=True)
-class _Fitted:
+class ScaledNetwork:
     """A network with the scale of the days it was trained on."""
 
     network: nn.Module
@@ -288,8 +319,23 @@ class _Fitted:
     def log_forecast(self, windows: torch.Tensor) -> torch.Tensor:
         return self.scale.log_level + self.network(windows)
 
+    def forecast(self, history: pd.DataFrame, horizons: Sequence[int]) -> list[float]:
+        """The forecasts made on the last day of a history, from one pass."""
+        for horizon in horizons:
+            if horizon not in HORIZONS:
+                raise ValueError(f"horizon must be one of {HORIZONS}, got {horizon}")
+        if len(history) < self.window:
+            raise ValueError(f"predict needs at least {self.window} days")
+        recent = check_history(history.iloc[-self.window :])
+        with torch.no_grad():
+            log_forecast = self.log_forecast(self.windows(recent))[0]
+        return [
+            float(log_forecast[HORIZONS.index(horizon)].double().exp())
+            for horizon in horizons
+        ]
 
-def _targets(history: pd.DataFrame, window: int) -> torch.Tensor:
+
+def window_targets(history: pd.DataFrame, window: int) -> torch.Tensor:
     """Targets of every window, one column per horizon, missing at the end."""
     columns = [forward_mean_variance(history["variance"], h) for h in HORIZONS]
     values = np.column_stack(columns)[window - 1 :]
@@ -309,17 +355,23 @@ def qlike(log_forecast: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
 
 
 @contextmanager
-def _reproducible(seed: int) -> Iterator[None]:
-    """Fix the seed and use one thread, then restore what the caller had.
+def reproducible(seed: int) -> Iterator[None]:
+    """Fix the seed and use one thread, then restore what the caller had."""
+    with torch.random.fork_rng(devices=[]), one_thread():
+        torch.manual_seed(seed)
+        yield
+
+
+@contextmanager
+def one_thread() -> Iterator[None]:
+    """Use one thread, then restore what the caller had.
 
     The order in which threads add numbers changes the last digits, so a result
     would depend on the machine's cores. One thread is also fast enough here.
     """
     threads = torch.get_num_threads()
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(seed)
-        torch.set_num_threads(1)
-        try:
-            yield
-        finally:
-            torch.set_num_threads(threads)
+    torch.set_num_threads(1)
+    try:
+        yield
+    finally:
+        torch.set_num_threads(threads)

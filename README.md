@@ -9,7 +9,7 @@ How much a price moves is called volatility. Banks and funds forecast it every d
 
 ![Four runs at 1, 5 and 22 days ahead. The AI model wins 0 of the 12 comparisons, 8 are too close to call, and a formula wins 4: at 1 and 5 days ahead in two of the three checks. In the main run all three are too close to call.](docs/images/answer.png)
 
-The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all five formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call. The main run decides, and the checks repeat it with other training days. The next step is to test more assets than Bitcoin. [The full story](docs/write-up.md).
+The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all five formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call. The main run decides, and the checks repeat it with other training days. The next step is the same race on 50 more assets, and [its rules](docs/protocol-many-assets.md) are fixed already. [The full story](docs/write-up.md).
 
 You can [try it](#try-it) on simulated prices with one command. To compare any two models, download the repository and open `web/index.html` in a browser.
 
