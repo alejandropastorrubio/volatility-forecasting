@@ -155,6 +155,29 @@ def test_walk_forward_does_not_look_ahead(network, history):
     check_no_look_ahead(run, table, dates=made_on[:-1])
 
 
+@each_network
+def test_one_pass_gives_the_same_forecasts_as_one_pass_per_horizon(network, history):
+    class OnePerHorizon:
+        """The same model without ``predict_all``, so that it is not used."""
+
+        def __init__(self):
+            self.model = quick(network)
+            self.fit, self.predict = self.model.fit, self.model.predict
+
+    models = {
+        "together": lambda: quick(network),
+        "one by one": OnePerHorizon,
+    }
+    splits = WalkForward("expanding", train_days=200, refit_every=10)
+    table = walk_forward("a", history.iloc[:240], models, splits)
+    together, one_by_one = (
+        table.loc[table["model"] == name, "forecast"].to_numpy() for name in models
+    )
+    assert len(together) == 19 * len(HORIZONS)
+    # To the last digit: assert_array_equal has no tolerance.
+    np.testing.assert_array_equal(together, one_by_one)
+
+
 def test_features_match_values_worked_out_by_hand():
     dates = pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
     prices = pd.DataFrame(

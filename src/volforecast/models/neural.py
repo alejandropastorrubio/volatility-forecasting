@@ -12,7 +12,7 @@ on variance itself, which is lowest when the forecast is the conditional mean,
 so no correction is needed afterwards.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Protocol
@@ -97,11 +97,16 @@ class NeuralForecaster:
         self._fitted = fitted
 
     def predict(self, history: pd.DataFrame, horizon: int) -> float:
+        return self.predict_all(history, (horizon,))[0]
+
+    def predict_all(
+        self, history: pd.DataFrame, horizons: Sequence[int]
+    ) -> list[float]:
         if self._fitted is None:
             raise RuntimeError("call fit before predict")
         # A trained network draws no random numbers, and fixing the seed is slow.
         with one_thread():
-            return self._fitted.forecast(history, horizon)
+            return self._fitted.forecast(history, horizons)
 
     def _count_epochs(self, training: pd.DataFrame, validation: pd.DataFrame) -> int:
         """Train on the first days and return the best epoch on the others."""
@@ -314,16 +319,20 @@ class ScaledNetwork:
     def log_forecast(self, windows: torch.Tensor) -> torch.Tensor:
         return self.scale.log_level + self.network(windows)
 
-    def forecast(self, history: pd.DataFrame, horizon: int) -> float:
-        """The forecast made on the last day of a history."""
-        if horizon not in HORIZONS:
-            raise ValueError(f"horizon must be one of {HORIZONS}, got {horizon}")
+    def forecast(self, history: pd.DataFrame, horizons: Sequence[int]) -> list[float]:
+        """The forecasts made on the last day of a history, from one pass."""
+        for horizon in horizons:
+            if horizon not in HORIZONS:
+                raise ValueError(f"horizon must be one of {HORIZONS}, got {horizon}")
         if len(history) < self.window:
             raise ValueError(f"predict needs at least {self.window} days")
         recent = check_history(history.iloc[-self.window :])
         with torch.no_grad():
-            log_forecast = self.log_forecast(self.windows(recent))
-        return float(log_forecast[0, HORIZONS.index(horizon)].double().exp())
+            log_forecast = self.log_forecast(self.windows(recent))[0]
+        return [
+            float(log_forecast[HORIZONS.index(horizon)].double().exp())
+            for horizon in horizons
+        ]
 
 
 def window_targets(history: pd.DataFrame, window: int) -> torch.Tensor:
