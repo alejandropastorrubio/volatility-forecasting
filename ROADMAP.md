@@ -97,16 +97,16 @@ Everything is built and tested on the simulated prices from V3 first. Results on
 
 One asset cannot answer the research question. These items follow the decisions of 27 December 2026 in `docs/decisions/`.
 
-- [ ] **V21. Load VOLARE.** Log in, download the three files, check them and give the price interface with `rv5` as the variance. The login comes from `VOLARE_USERNAME` and `VOLARE_PASSWORD`. Report gaps, broken days and assets, as `download.py` does.
+- [x] **V21. Load VOLARE.** Log in, download the three files, check them and give the price interface with `rv5` as the variance. The login comes from `VOLARE_USERNAME` and `VOLARE_PASSWORD`. Report gaps, broken days and assets, as `download.py` does.
   Needs: V4. Files: `src/volforecast/volare.py`, `tests/test_volare.py`, `docs/data-sources.md`, `README.md` for the source.
   Done when: a made-up ZIP of the same shape goes through it in the tests, no test touches the network, a test with a false password finds it in no output, and git ignores the files. If the two variables are set, the journal gives the real counts. If not, it says so.
-- [ ] **V23. HAR on logarithms.** The same three averages, on the logarithm of the variance, with a correction so that the forecast of the variance is not too low on average. In the evaluation command it is called `har-log`.
+- [x] **V23. HAR on logarithms.** The same three averages, on the logarithm of the variance, with a correction so that the forecast of the variance is not too low on average. In the evaluation command it is called `har-log`.
   Needs: V10. Files: `src/volforecast/models/har_log.py`, `tests/test_har_log.py`.
   Done when: it recovers known coefficients from simulated data, its mean forecast is close to the mean target there, and a leak test passes.
-- [ ] **V24. Protocol for many assets.** Written and merged before any two models are compared on VOLARE. It fixes the assets, the splits, the rule for broken days, one network for each asset or one for all, how the answers of 50 assets become one, and the correction for testing many. It also sets a budget: the four Bitcoin runs with their ablations took two and a half hours on four cores for one asset, so 50 assets do not fit in a run without fewer refits, fewer seeds or a shared network.
+- [x] **V24. Protocol for many assets.** Written and merged before any two models are compared on VOLARE. It fixes the assets, the splits, the rule for broken days, one network for each asset or one for all, how the answers of 50 assets become one, and the correction for testing many. It also sets a budget: the four Bitcoin runs with their ablations took two and a half hours on four cores for one asset, so 50 assets do not fit in a run without fewer refits, fewer seeds or a shared network.
   Needs: nothing. Files: `docs/protocol-many-assets.md`.
   Done when: a peer has tried to break the rule for the answer, and the time of one refit on 40 assets is measured on simulated prices.
-- [ ] **V25. One network for many assets.** Train the networks on all the assets of a group at once, each asset on its own scale. More data is where a transformer should gain.
+- [x] **V25. One network for many assets.** Train the networks on all the assets of a group at once, each asset on its own scale. More data is where a transformer should gain.
   Needs: V13 and V24. Files: `src/volforecast/models/pooled.py`, `src/volforecast/walkforward.py`, tests.
   Done when: on simulated assets a leak test passes, for the days and between assets, and the time of a refit is within the budget of V24.
 - [ ] **V26. Results on 50 assets.**
@@ -116,14 +116,18 @@ One asset cannot answer the research question. These items follow the decisions 
   Needs: V23. Files: `src/volforecast/evaluate.py`, `results/bitcoin/exploratory/`, `docs/write-up.md`.
   Done when: both are in a table of their own that says they were thought of after the first answer, and the first answer does not change.
 
+- [x] **V31. Cheaper forecasts.** Added on 30 December 2026, because a run on 50 assets makes 340,000 forecasts for each model and seed.
+  Needs: V25. Files: `src/volforecast/walkforward.py`, `types.py`, `models/neural.py`, `models/pooled.py`.
+  Done when: every forecast of every model has the same bits as before.
+
 ## The front of the project
 
-- [ ] **V27. A README that explains itself.** The answer in one sentence and one picture that anybody can read in ten seconds. Then a drawing of what a volatility forecast is, made from simulated prices and labelled as such, and a drawing of how the race works: train, forecast, move on. Badges for CI and the licence.
+- [x] **V27. A README that explains itself.** The answer in one sentence and one picture that anybody can read in ten seconds. Then a drawing of what a volatility forecast is, made from simulated prices and labelled as such, and a drawing of how the race works: train, forecast, move on. Badges for CI and the licence.
   Needs: nothing. Files: `README.md`, `docs/images/`, `src/volforecast/figures.py`.
   Done when: a peer who has not read the code can explain the project from the first screen, each picture has a command that draws it, no picture shows a daily series of real prices, and the file stays under 80 lines.
-- [ ] **V28. A page to explore the results.** One static page: pick a horizon, a run and two models, and see the gap, its interval and in plain words what it means. It reads the tables in `results/`.
+- [x] **V28. A page to explore the results.** One static page: pick a horizon, a run and two models, and see the gap, its interval and in plain words what it means. It reads the tables in `results/`.
   Needs: V27, for the pictures and the tone. Files: `web/`, `src/volforecast/export.py`, a test that the page's data match the tables.
   Done when: it works at 375 pixels, with a keyboard, with no server and no external script, and every number on it is in a published table.
-- [ ] **V30. The page online.** A workflow that publishes `web/` on GitHub Pages.
+- [x] **V30. The page online.** A workflow that publishes `web/` on GitHub Pages. It is skipped until Alejandro sets the source of Pages to "GitHub Actions" in the repository settings.
   Needs: V28. Files: `.github/workflows/pages.yml`.
   Done when: the workflow is ready, and the journal asks Alejandro to set the source of Pages to "GitHub Actions" in the repository settings.
