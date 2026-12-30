@@ -15,6 +15,7 @@ from volforecast.figures import (
     WIDTH,
     draw_answer,
     draw_forecast,
+    draw_many_assets,
     draw_race,
     draw_rivals,
     forecast_band,
@@ -179,6 +180,31 @@ def test_the_answer_refuses_a_mix_of_data_or_of_assets():
     two_assets = pd.concat([real, real.assign(asset="B")])
     with pytest.raises(ValueError):
         draw_answer(dict.fromkeys(RUNS, two_assets))
+
+
+def test_the_many_assets_show_their_table_and_the_first_row_decides():
+    given = {
+        "all groups": ["cannot tell", "wins", "loses"],
+        "stocks": ["wins"] * 3,
+        "futures": ["cannot tell"] * 3,
+        "forex": ["loses", "cannot tell", "cannot tell"],
+        "without AAPL": ["wins"] * 3,
+    }
+    rows = [
+        {"data": "simulated", "scope": scope, "horizon": horizon, "answer": answer}
+        for scope, answers in given.items()
+        for horizon, answer in zip(HORIZONS, answers, strict=True)
+    ]
+    figure = draw_many_assets(pd.DataFrame(rows))
+    expected = {
+        f"{scope} {horizon}": ANSWERS[answer][0]
+        for scope, answers in list(given.items())[:4]
+        for horizon, answer in zip(HORIZONS, answers, strict=True)
+    }
+    assert cells(figure) == expected
+    words = texts(figure)
+    assert "The AI model wins at 1 of 3 horizons" in words
+    assert any("Simulated data" in text for text in words)
 
 
 def test_the_band_matches_a_worked_example():
