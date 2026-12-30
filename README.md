@@ -11,7 +11,7 @@ How much a price moves is called volatility. Banks and funds forecast it every d
 
 The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all five formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call. The main run decides, and the checks repeat it with other training days. The next step is to test more assets than Bitcoin. [The full story](docs/write-up.md).
 
-You can [try it](#try-it) on simulated prices with one command.
+You can [try it](#try-it) on simulated prices with one command. To compare any two models, download the repository and open `web/index.html` in a browser.
 
 ## What is being predicted
 
