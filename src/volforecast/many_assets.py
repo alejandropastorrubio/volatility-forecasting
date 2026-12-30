@@ -497,7 +497,7 @@ def to_markdown(
         "## Calm and turbulent days",
         "",
         "A day of an asset is turbulent if the variance of the month up to it is "
-        "among the highest quarter. Differences in QLIKE, as above.",
+        "among the highest 25%. Differences in QLIKE, as above.",
         "",
         *_table(
             ["Other model", *(f"{_ahead(h)}, {p}" for h in HORIZONS for p in _PARTS)],
