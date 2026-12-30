@@ -448,6 +448,16 @@ def test_results_on_bitcoin_name_both_authors_and_their_licences(pretend_bitcoin
         assert (pd.read_csv(folder / f"{name}.csv")["data"] == "bitcoin").all()
 
 
+def test_a_model_added_after_the_first_answer_is_exploratory_on_bitcoin(results):
+    def note(data: str, name: str) -> bool:
+        renamed = results.replace({"model": {"good": name}}).assign(data=data)
+        return f"**Exploratory: `{name}`.**" in to_markdown(renamed, "har", "command")
+
+    assert note("bitcoin", "har-log")
+    assert not note("bitcoin", "har-qlike")
+    assert not note("simulated", "har-log")
+
+
 def test_a_model_alone_runs_without_anything_to_compare(pretend_bitcoin):
     main(["--data", "bitcoin", "--models", "ewma", "--baseline", "ewma"])
     folder = Path("results/bitcoin/expanding")
