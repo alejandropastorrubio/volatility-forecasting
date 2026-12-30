@@ -23,6 +23,7 @@ and say nothing about markets.
 Training takes most of the time. Each file of forecasts is saved as soon as it is
 ready. ``--keep`` uses the ones already there and runs only what is missing. Do
 not use it after changing a model: the files do not say which code made them.
+Without it, the command refuses to start where there are some.
 """
 
 import argparse
@@ -54,6 +55,7 @@ from volforecast.panel import (
     against_rivals,
     decide,
     false_discovery,
+    headline,
     mean_over_group,
     mean_over_groups,
 )
@@ -145,9 +147,11 @@ def make_forecasts(
                 jobs[_file(folder, name, seed, group)] = job
     if keep:
         jobs = {path: job for path, job in jobs.items() if not path.exists()}
-    else:
-        for old in folder.glob("*.csv.gz"):
-            old.unlink()
+    elif any(folder.glob("*.csv.gz")):
+        raise FileExistsError(
+            f"{folder} has forecasts of an earlier run, which can take hours to "
+            "repeat. Delete it to start again, or use --keep"
+        )
     folder.mkdir(parents=True, exist_ok=True)
     context = get_context("spawn")
     with one_thread_per_process(), ProcessPoolExecutor(processes, context) as pool:
@@ -434,6 +438,8 @@ def to_markdown(
         "",
         "## The answer",
         "",
+        f"**{_headline(answers, groups)}**",
+        "",
         "QLIKE is the measure of error, averaged over the assets of each group and "
         "then over the groups. `Lowest classic` is the classic model with the lowest "
         "error. The p-values are corrected as the protocol says.",
@@ -528,6 +534,13 @@ def to_markdown(
 
 
 _PARTS = PERIODS[1:]
+
+
+def _headline(answers: pd.DataFrame, groups: Groups) -> str:
+    def of(scope: str) -> list[str]:
+        return [answers.loc[(scope, horizon), "answer"] for horizon in HORIZONS]
+
+    return headline(of(EVERYTHING), {name: of(name) for name in groups})
 
 
 def _pick(table: pd.DataFrame, loss: str, period: str) -> pd.DataFrame:
@@ -662,7 +675,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
         help="use the forecasts already saved, made with the same code",
     )
     parser.add_argument(
-        "--out", type=Path, help="folder, results/<data>/<window> by default"
+        "--out", type=Path, help="folder, results/volare/<window> by default"
     )
     options = parser.parse_args(arguments)
     if options.network_seeds < 1 or options.processes < 1:
@@ -670,7 +683,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
 
     groups = volare_groups() if options.data == "volare" else simulated_groups()
     splits = SPLITS[options.window]
-    out = options.out or Path("results", options.data, options.window)
+    # evaluate.py writes to the plain name of the window for simulated prices.
+    name = f"many-assets-{options.window}" if options.data == "simulated" else None
+    out = options.out or Path("results", options.data, name or options.window)
     folder = out / "forecasts"
     seeds = options.network_seeds
     make_forecasts(groups, splits, seeds, folder, options.processes, options.keep)

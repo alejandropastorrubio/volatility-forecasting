@@ -1,5 +1,7 @@
 """The command on simulated assets."""
 
+import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -29,6 +31,7 @@ from volforecast.splits import WalkForward  # noqa: E402
 from volforecast.targets import forward_mean_variance  # noqa: E402
 from volforecast.types import HORIZONS  # noqa: E402
 
+ROOT = Path(__file__).parents[1]
 SPLITS = WalkForward("expanding", train_days=260, refit_every=30)
 SEEDS = 2
 NETWORKS = ("linear", "lstm", "transformer")
@@ -173,6 +176,7 @@ def test_only_the_classic_models_decide(groups, read, found):
 def test_the_report_says_what_the_tables_say(groups, found):
     text = to_markdown(found, groups, "simulated", "expanding", "the command")
     assert "Simulated prices" in text and "`the command`" in text
+    assert "**The transformer " in text
     answers = found["answers"].set_index(["scope", "horizon"])
     for horizon in HORIZONS:
         words = many_assets.WORDS[answers.loc[(EVERYTHING, horizon), "answer"]]
@@ -199,6 +203,25 @@ def test_keep_runs_only_what_is_missing(few_days, folder, tmp_path, monkeypatch)
     again, _ = read_forecasts(few_days, SPLITS, SEEDS, copy)
     for asset, table in first.items():
         pd.testing.assert_frame_equal(again[asset][1], table[1])
+
+
+def test_an_earlier_run_is_not_deleted(few_days, folder):
+    before = sorted(folder.iterdir())
+    with pytest.raises(FileExistsError, match="--keep"):
+        make_forecasts(few_days, SPLITS, SEEDS, folder, processes=1)
+    assert sorted(folder.iterdir()) == before
+
+
+@pytest.mark.parametrize("out", ["results/volare/expanding", "somewhere/else"])
+def test_git_ignores_the_forecasts_and_not_the_tables(out):
+    """The forecasts hold the realised variance of each day, which is not ours."""
+
+    def ignored(path):
+        command = ["git", "check-ignore", "--quiet", path]
+        return subprocess.run(command, cwd=ROOT).returncode == 0
+
+    assert ignored(f"{out}/forecasts/har-seed-0-AAPL.csv.gz")
+    assert not ignored(f"{out}/tests.csv")
 
 
 def test_files_from_another_run_are_refused(few_days, folder):
