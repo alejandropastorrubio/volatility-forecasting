@@ -84,7 +84,7 @@ The headline says that the transformer is better if it wins at one horizon or mo
 
 ### How often the rule is wrong
 
-The rule was tried on simulated losses of eight models on 50 assets that move together, with the days and groups above. It changed once because of that, before any result: with two-sided tests it made almost no mistakes and found a transformer that was a bit better only 7% of the time.
+The rule was tried on simulated losses of eight models on 50 assets that move together, with the days and groups above. It changed once because of that, before any result: the first version used two-sided tests, made fewer mistakes than it is allowed to and missed most transformers that were a bit better.
 
 | Simulated models | Mean gap in QLIKE | Says it wins | Says it loses |
 | --- | ---: | ---: | ---: |
