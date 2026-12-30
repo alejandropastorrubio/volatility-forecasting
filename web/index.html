@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which model forecasts volatility better?</title>
+<meta name="description" content="Compare a small transformer, simple formulas and other models on Bitcoin's volatility, two at a time.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Which model forecasts volatility better?</h1>
+  <p>Volatility is how much a price moves, up or down. Here eight models forecast it for Bitcoin. One is a small transformer, the design behind chatbots. Five are versions of simple formulas used for decades. <a href="https://github.com/alejandropastorrubio/volatility-forecasting">About the project</a>.</p>
+  <noscript><p><strong>This page needs JavaScript.</strong> The same numbers are in <a href="https://github.com/alejandropastorrubio/volatility-forecasting/tree/main/results/bitcoin">the tables</a>.</p></noscript>
+
+  <form id="controls" autocomplete="off">
+    <fieldset>
+      <legend>1. Pick a run and how far ahead</legend>
+      <p class="note">Each cell is the answer for the AI model, the transformer, against the five formulas. It wins if it clearly beats all of them. A formula wins if it clearly beats the transformer. The main run decides, and the checks repeat it with other training days.</p>
+      <div id="grid"></div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Pick two models</legend>
+      <div class="fields">
+        <label>First model <select id="first"></select></label>
+        <label>Second model <select id="second"></select></label>
+        <label>Days
+          <select id="period">
+            <option value="all">All days</option>
+            <option value="calm">Calm days</option>
+            <option value="turbulent">Turbulent days</option>
+          </select>
+        </label>
+      </div>
+      <dl id="ideas" class="note"></dl>
+    </fieldset>
+  </form>
+
+  <section id="answer" aria-live="polite" aria-atomic="true">
+    <p id="context"></p>
+    <h2 id="headline"></h2>
+    <p id="meaning"></p>
+    <p id="test" class="note"></p>
+  </section>
+
+  <section>
+    <h2 id="others"></h2>
+    <p id="how-to-read"></p>
+    <table id="rivals">
+      <thead>
+        <tr>
+          <th scope="col">Model</th>
+          <th scope="col"><span class="hidden">Gap and interval, drawn</span><div id="scale" class="plot" aria-hidden="true"></div></th>
+          <th scope="col">Gap <span class="note">and 95% interval</span></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <ul class="key" aria-hidden="true">
+      <li><span class="dot formula"></span>Simple formula</li>
+      <li><span class="dot network"></span>Neural network</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What the numbers are</h2>
+    <p>The gap is the difference in average error, measured with QLIKE, a loss made for volatility. Zero means that the two models did equally well. The <a href="https://github.com/alejandropastorrubio/volatility-forecasting/blob/main/docs/write-up.md">write-up</a> explains it and gives the numbers a scale.</p>
+    <p><strong>Do not hunt for winners here.</strong> With this many pairs, some gaps look clear by luck alone. That is why the answer of the project follows a stricter <a href="https://github.com/alejandropastorrubio/volatility-forecasting/blob/main/docs/protocol.md">rule</a>, fixed before any result: the one in the cells above. The four runs also share most of their days, so they are not four separate pieces of evidence.</p>
+    <p>Calm and turbulent days are told apart by the variance of the month before the forecast. The 25% of the days with the highest variance count as turbulent.</p>
+    <p class="note">Every number comes from the <a href="https://github.com/alejandropastorrubio/volatility-forecasting/tree/main/results/bitcoin">published tables</a>. They are made from one-minute BTC/USD prices of the Bitstamp exchange: "Zielak (mczielinski), Bitcoin Historical Data, Kaggle" (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) up to 7 January 2025, and "Bitstamp BTC/USD minute data, <a href="https://github.com/ff137/bitstamp-btcusd-minute-data">github.com/ff137/bitstamp-btcusd-minute-data</a>" (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) after that. This is one asset on one exchange, so it says nothing about other markets.</p>
+  </section>
+</main>
+<script src="data.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
