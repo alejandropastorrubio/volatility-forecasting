@@ -74,6 +74,7 @@ NETWORKS = {
     "linear": ("neural", "LinearNetwork"),
     "lstm": ("neural", "LSTMNetwork"),
     "transformer": ("transformer", "TransformerNetwork"),
+    "transformer-tuned": ("transformer", "TransformerNetwork"),
     "transformer-no-return": ("transformer", "TransformerNetwork"),
     "transformer-no-variance": ("transformer", "TransformerNetwork"),
 }
@@ -85,8 +86,16 @@ FEWER_INPUTS = {
 }
 """What the ablations read of each day. Every other network reads all inputs."""
 
-MODELS = (*CLASSIC_MODELS, *NETWORKS)
-"""Every name the command accepts, the slowest to train last."""
+TUNED_SIZE = {"width": 16, "n_layers": 2}
+"""The size that ``volforecast.sizes`` chose on the first 1,000 days of Bitcoin.
+Every other transformer has the default size, which was set on simulated prices."""
+
+AVERAGES = {"transformer+har-log": ("transformer", "har-log")}
+"""A network and a formula whose forecasts are averaged. Nothing is trained."""
+
+TRAINED = (*CLASSIC_MODELS, *NETWORKS)
+MODELS = (*TRAINED, *AVERAGES)
+"""Every name the command accepts. Those that train are first, the slowest last."""
 
 
 def build_model(name: str, seed: int = 0) -> Forecaster:
@@ -94,17 +103,21 @@ def build_model(name: str, seed: int = 0) -> Forecaster:
     if name in CLASSIC_MODELS:
         return CLASSIC_MODELS[name]()
     neural = importlib.import_module("volforecast.models.neural")
-    module, network = NETWORKS[name]
-    found = importlib.import_module(f"volforecast.models.{module}")
+    module, class_name = NETWORKS[name]
+    network = getattr(
+        importlib.import_module(f"volforecast.models.{module}"), class_name
+    )
+    if name == "transformer-tuned":
+        network = partial(network, **TUNED_SIZE)
     features = FEWER_INPUTS.get(name, neural.FEATURES)
-    return neural.NeuralForecaster(getattr(found, network), seed, features)
+    return neural.NeuralForecaster(network, seed, features)
 
 
 def model_builders(names: Sequence[str], network_seeds: int) -> Builders:
-    """One builder per model, and one per seed for the networks."""
+    """One builder per model that trains, and one per seed for the networks."""
     return {
         (name, seed): partial(build_model, name, seed)
-        for name in MODELS
+        for name in TRAINED
         if name in names
         for seed in range(network_seeds if name in NETWORKS else 1)
     }
@@ -148,7 +161,7 @@ DATA_NOTES = {
 }
 """What a reader must know about each kind of data, with its attribution."""
 
-AFTER_THE_FIRST_ANSWER = ("har-log",)
+AFTER_THE_FIRST_ANSWER = ("har-log", "transformer-tuned", "transformer+har-log")
 """Models thought of after the first answer on Bitcoin, so exploratory there."""
 
 SIMULATED_DEFAULTS = {"assets": 2, "days": 2500, "seed": 0}
@@ -212,6 +225,30 @@ def bitcoin_histories() -> dict[str, pd.DataFrame]:
     minutes = load_btcusd()[0][SAMPLE_START:]
     history = make_history(daily_prices(minutes), realised_variance(minutes, every=5))
     return {"BTC/USD": history}
+
+
+def with_averages(run: pd.DataFrame, names: Sequence[str]) -> pd.DataFrame:
+    """Add the averages among ``names`` to a run that holds both of their parts.
+
+    Each seed of the network is averaged with the one forecast of the formula, so
+    the average has as many seeds as the network. It trains nothing and has no
+    warnings of its own.
+    """
+    keys = ["asset", "date", "horizon"]
+    tables = [run]
+    for name in names:
+        if name in AVERAGES:
+            network, formula = (run[run["model"] == part] for part in AVERAGES[name])
+            pairs = network.merge(
+                formula[[*keys, "forecast"]],
+                on=keys,
+                suffixes=("", "_formula"),
+                validate="many_to_one",
+            )
+            mean = pairs[["forecast", "forecast_formula"]].mean(axis=1)
+            average = pairs.assign(model=name, warnings=0, forecast=mean)
+            tables.append(average[list(run.columns)])
+    return check_run(pd.concat(tables, ignore_index=True))
 
 
 def turbulent_days(history: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.Series:
@@ -531,6 +568,9 @@ def main(arguments: Sequence[str] | None = None) -> None:
             parser.error(f"--{name} is only for simulated prices")
     if options.baseline not in options.models:
         parser.error(f"add the baseline {options.baseline} to --models")
+    for name in AVERAGES.keys() & set(options.models):
+        if not set(AVERAGES[name]) <= set(options.models):
+            parser.error(f"add {' and '.join(AVERAGES[name])} to --models for {name}")
     for name in ("assets", "network_seeds", "processes"):
         value = getattr(options, name)
         if value is not None and value < 1:
@@ -571,6 +611,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     if not options.forecasts:
         # Saved before the tests, which refuse a sample that is too short for them.
         run.to_csv(out / "forecasts.csv", index=False)
+    run = with_averages(run, options.models)
 
     if options.since:
         run = run[run["date"] >= pd.Timestamp(options.since)]
