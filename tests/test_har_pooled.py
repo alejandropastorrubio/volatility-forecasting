@@ -86,6 +86,18 @@ def test_a_day_of_zero_is_accepted(histories):
     assert model.predict("asset 2", changed, 1) > 0
 
 
+def test_a_day_below_the_smallest_of_its_asset_counts_as_that_one(histories):
+    model = PooledHARLog()
+    model.fit(histories)
+    for asset, history in histories.items():
+        smallest = history["variance"].min()
+        # Every day the same, so the three averages are at the floor or below it.
+        at, below = (history.assign(variance=v) for v in (smallest, smallest / 100))
+        for horizon in HORIZONS:
+            expected = model.predict(asset, at, horizon)
+            assert model.predict(asset, below, horizon) == pytest.approx(expected)
+
+
 def test_wrong_use_is_refused(histories):
     model = PooledHARLog()
     history = histories["asset 0"]

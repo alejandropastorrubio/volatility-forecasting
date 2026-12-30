@@ -154,6 +154,23 @@ def test_scales_come_from_the_training_days_of_each_asset(histories):
     assert len(networks) == 1
 
 
+def test_epochs_are_counted_with_scales_that_have_not_seen_the_held_out_days(
+    histories, monkeypatch
+):
+    measured = []
+    start = PooledForecaster._start
+
+    def record(self, given):
+        measured.append({asset: history.index[-1] for asset, history in given.items()})
+        return start(self, given)
+
+    monkeypatch.setattr(PooledForecaster, "_start", record)
+    PooledForecaster(LinearNetwork, settings=QUICK).fit(histories)
+    training, _ = hold_out_dates(histories, QUICK.validation_share, WINDOW)
+    expected = [{a: h.index[-1] for a, h in t.items()} for t in (training, histories)]
+    assert measured == expected
+
+
 def test_wrong_use_is_refused(histories):
     model = PooledForecaster(LinearNetwork, settings=QUICK)
     with pytest.raises(RuntimeError):

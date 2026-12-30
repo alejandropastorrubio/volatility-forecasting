@@ -173,3 +173,9 @@ def test_an_impossible_forecast_is_refused(table):
 
     with pytest.raises(ValueError, match="m forecast 0.0"):
         walk_forward_group(group(table), {"m": Zero}, EXPANDING)
+
+
+def test_an_asset_that_starts_after_the_first_fit_is_refused(table):
+    longer = {"early": table, "late": table[62:]}
+    with pytest.raises(ValueError, match="late has no day up to"):
+        walk_forward_group(longer, {"m": Last}, EXPANDING)

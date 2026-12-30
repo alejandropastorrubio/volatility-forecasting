@@ -84,10 +84,12 @@ def walk_forward_group(
     for name, build in models.items():
         for first in range(0, len(calendar), splits.refit_every):
             fold = calendar[first : first + splits.refit_every]
+            shown = {asset: of.last(fold[0]) for asset, of in days.items()}
+            for asset, day in shown.items():
+                if day < 0:
+                    raise ValueError(f"{asset} has no day up to {fold[0].date()}")
             model = build()
-            model.fit(
-                {asset: of.seen_on(of.last(fold[0])) for asset, of in days.items()}
-            )
+            model.fit({asset: days[asset].seen_on(day) for asset, day in shown.items()})
             for asset, of in days.items():
                 for date in made_on[asset].intersection(fold):
                     day = of.last(date)
