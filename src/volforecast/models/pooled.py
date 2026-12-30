@@ -23,6 +23,7 @@ from volforecast.models.neural import (
     ScaledNetwork,
     TrainingSettings,
     best_epoch,
+    one_thread,
     qlike,
     reproducible,
     train,
@@ -82,7 +83,8 @@ class PooledForecaster:
             raise RuntimeError("call fit before predict")
         if asset not in self._fitted:
             raise ValueError(f"the network was fitted without {asset}")
-        with reproducible(self.seed):
+        # A trained network draws no random numbers, and fixing the seed is slow.
+        with one_thread():
             return self._fitted[asset].forecast(history, horizon)
 
     def _count_epochs(
