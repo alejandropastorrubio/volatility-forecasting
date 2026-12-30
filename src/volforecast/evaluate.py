@@ -54,6 +54,7 @@ from volforecast.models.ewma import EWMA
 from volforecast.models.garch import GARCH
 from volforecast.models.garch_scaled import ScaledGARCH
 from volforecast.models.har import HAR
+from volforecast.models.har_log import HARLog
 from volforecast.models.har_qlike import HARQLIKE
 from volforecast.realised import realised_variance
 from volforecast.runs import Builders, check_run, forecast_days, make_run, read_run
@@ -65,6 +66,7 @@ CLASSIC_MODELS: dict[str, Callable[[], Forecaster]] = {
     "ewma": EWMA,
     "har": HAR,
     "har-qlike": HARQLIKE,
+    "har-log": HARLog,
     "garch": GARCH,
     "garch-scaled": ScaledGARCH,
 }
@@ -145,6 +147,9 @@ DATA_NOTES = {
     "about other markets.",
 }
 """What a reader must know about each kind of data, with its attribution."""
+
+AFTER_THE_FIRST_ANSWER = ("har-log",)
+"""Models thought of after the first answer on Bitcoin, so exploratory there."""
 
 SIMULATED_DEFAULTS = {"assets": 2, "days": 2500, "seed": 0}
 
@@ -362,6 +367,7 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
         "",
         DATA_NOTES[data],
         "",
+        *_exploratory_note(data, results["model"].unique()),
         f"Made with `{command}`.",
         "",
         f"The forecasts were made from {_day(first)} to {_day(last)}.",
@@ -425,6 +431,17 @@ def to_markdown(results: pd.DataFrame, baseline: str, command: str) -> str:
             lines.append(f"| {horizon} | {model} | {' | '.join(cells)} |")
         lines.append("")
     return "\n".join(lines)
+
+
+def _exploratory_note(data: str, models: Sequence[str]) -> list[str]:
+    late = [f"`{name}`" for name in models if name in AFTER_THE_FIRST_ANSWER]
+    if data != "bitcoin" or not late:
+        return []
+    return [
+        f"**Exploratory: {', '.join(late)}.** Added when the first answer on these "
+        "prices was already known. It does not change that answer.",
+        "",
+    ]
 
 
 def _cells(by_period: pd.DataFrame, loss: str, is_baseline: bool) -> list[str]:
