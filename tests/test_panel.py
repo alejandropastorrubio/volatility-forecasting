@@ -8,6 +8,7 @@ from volforecast.panel import (
     against_rivals,
     decide,
     false_discovery,
+    headline,
     mean_over_group,
     mean_over_groups,
 )
@@ -115,6 +116,26 @@ def test_beating_most_rivals_neither_hides_a_loss_nor_makes_one_easier():
 def test_a_rival_that_is_clearly_worse_is_not_a_loss():
     found = decide({1: made_up([-0.5] * 6 + [0.001], [1e-9] * 6 + [0.9])})
     assert found.loc[1, "answer"] == "cannot tell"
+
+
+@pytest.mark.parametrize(
+    ("deciding", "group", "expected"),
+    [
+        ("w??", "???", "The transformer is better than the classic models."),
+        ("w??", "?l?", "is better than the classic models, but it loses in gold."),
+        ("w?l", "l??", "is better at some horizons and worse at others."),
+        ("??l", "w??", "is worse than the best classic model, but it wins in gold."),
+        ("??l", "l??", "The transformer is worse than the best classic model."),
+        ("???", "???", "cannot be told apart from the best classic model."),
+        ("???", "w?l", "but it wins in gold and it loses in gold."),
+    ],
+)
+def test_the_headline_follows_the_deciding_row_and_names_exceptions(
+    deciding, group, expected
+):
+    words = {"w": "wins", "l": "loses", "?": "cannot tell"}
+    given = headline([words[d] for d in deciding], {"gold": [words[g] for g in group]})
+    assert given.endswith(expected)
 
 
 def test_false_discovery_matches_values_worked_out_by_hand():

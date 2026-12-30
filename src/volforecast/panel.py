@@ -10,6 +10,7 @@ it is already inside that series.
 - ``mean_over_groups`` averages the groups, each with the same weight.
 - ``against_rivals`` tests the transformer against each classic model.
 - ``decide`` turns those tests into an answer, corrected for the number of cases.
+- ``headline`` turns the answers at each horizon into one sentence.
 
 Every loss table here is for one horizon and has one column per model. The rule
 lives in code so that nobody has to apply it by hand.
@@ -139,6 +140,33 @@ def decide(
         "cannot tell",
     )
     return answers
+
+
+def headline(deciding: Sequence[str], groups: Mapping[str, Sequence[str]]) -> str:
+    """One sentence from the answers of ``decide``, one per horizon.
+
+    ``deciding`` has those of all groups together, which give the verdict.
+    ``groups`` has those of each group on its own. The sentence names every group
+    with an answer against the verdict, so a good average cannot hide it.
+    """
+    wins, loses = "wins" in deciding, "loses" in deciding
+    if wins and loses:
+        verdict, against = "is better at some horizons and worse at others", ()
+    elif wins:
+        verdict, against = "is better than the classic models", ("loses",)
+    elif loses:
+        verdict, against = "is worse than the best classic model", ("wins",)
+    else:
+        verdict = "cannot be told apart from the best classic model"
+        against = ("wins", "loses")
+    exceptions = [
+        f"it {answer} in {name}"
+        for name, answers in groups.items()
+        for answer in against
+        if answer in answers
+    ]
+    but = f", but {' and '.join(exceptions)}" if exceptions else ""
+    return f"The transformer {verdict}{but}."
 
 
 def false_discovery(p_values: Sequence[float]) -> np.ndarray:
