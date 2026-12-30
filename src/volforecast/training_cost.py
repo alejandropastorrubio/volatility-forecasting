@@ -2,8 +2,9 @@
 
     uv run --group neural python -m volforecast.training_cost
 
-times one fit on one asset. With ``--assets 40`` it times one network trained on
-40 assets at once. The prices are simulated: this measures cost, not accuracy.
+times one fit on one asset, once per seed. With ``--assets 40`` it times one network
+trained on 40 assets at once. The prices are simulated: this measures cost, not
+accuracy.
 """
 
 import argparse
@@ -25,7 +26,7 @@ from volforecast.simulate import simulate_market
 from volforecast.types import HORIZONS, make_history
 
 N_DAYS = 2500
-SEEDS = (0, 1, 2)
+N_SEEDS = 3
 
 
 def main(arguments: Sequence[str] = ()) -> None:
@@ -35,6 +36,7 @@ def main(arguments: Sequence[str] = ()) -> None:
     )
     parser.add_argument("--assets", type=int, help="train on this many at once")
     parser.add_argument("--days", type=int, default=N_DAYS, help="days per asset")
+    parser.add_argument("--seeds", type=int, default=N_SEEDS, help="fits of each")
     options = parser.parse_args(arguments)
 
     histories = {}
@@ -42,14 +44,12 @@ def main(arguments: Sequence[str] = ()) -> None:
         prices = simulate_market(options.days, seed).prices
         histories[f"simulated-{seed}"] = make_history(prices, parkinson(prices))
     on = f"{options.assets} assets at once" if options.assets else "one asset"
-    print(
-        f"One fit on {options.days} simulated days of {on}, one thread, seeds {SEEDS}"
-    )
+    print(f"One fit on {options.days} simulated days of {on}, one thread")
     for network in (LinearNetwork, LSTMNetwork, TransformerNetwork):
         parameters = network(WINDOW, len(FEATURES), len(HORIZONS)).parameters()
         size = sum(values.numel() for values in parameters)
         fits = []
-        for seed in SEEDS:
+        for seed in range(options.seeds):
             # Time on the processor, so that other programs do not count.
             start = time.process_time()
             if options.assets:

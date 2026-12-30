@@ -63,10 +63,10 @@ def test_its_size_is_close_to_that_of_the_lstm():
     assert 0.8 < ratio < 1.25
 
 
-def test_the_cost_command_lists_every_network(monkeypatch, capsys):
-    monkeypatch.setattr(training_cost, "N_DAYS", 400)
-    monkeypatch.setattr(training_cost, "SEEDS", (0,))
-    training_cost.main()
-    lines = capsys.readouterr().out.splitlines()
-    names = [line.split(":")[0] for line in lines[1:]]
+@pytest.mark.parametrize("assets", [[], ["--assets", "2"]])
+def test_the_cost_command_lists_every_network(assets, capsys):
+    training_cost.main(["--days", "300", "--seeds", "1", *assets])
+    first, *lines = capsys.readouterr().out.splitlines()
+    assert ("2 assets at once" in first) == bool(assets)
+    names = [line.split(":")[0] for line in lines]
     assert names == ["LinearNetwork", "LSTMNetwork", "TransformerNetwork"]
