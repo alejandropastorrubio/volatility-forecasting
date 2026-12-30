@@ -11,7 +11,7 @@ How much a price moves is called volatility. Banks and funds forecast it every d
 
 The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all five formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call. The main run decides, and the checks repeat it with other training days. The next step is to test more assets than Bitcoin. [The full story](docs/write-up.md).
 
-You can [try it](#try-it) on simulated prices with one command.
+You can [try it](#try-it) on simulated prices with one command. To compare any two models, download the repository and open `web/index.html` in a browser.
 
 ## What is being predicted
 
@@ -55,7 +55,11 @@ The neural networks need PyTorch, about 3 GB on Linux. The [write-up](docs/write
 
 ## Data
 
-One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. This repository holds the download script and no prices. [Why this source, and what is still open](docs/data-sources.md).
+One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. This repository holds the download script and no prices.
+
+Next come 40 US shares, five futures and five exchange rates from [VOLARE](https://volare.unime.it/) (Cipollini and others, 2026, [paper](https://doi.org/10.48550/arXiv.2602.19732)). `uv run python -m volforecast.volare` downloads and checks them, with a free account. No model has run on them yet. Its terms allow research with a citation and say nothing about sharing, so the data are not here.
+
+[Why these sources, and what is odd in them](docs/data-sources.md).
 
 ## Learn more
 
