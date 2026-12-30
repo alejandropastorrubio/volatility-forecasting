@@ -400,7 +400,7 @@ def _log_in() -> _Secret:
         )
     return _ask_text(
         f"the login with {' and '.join(names)}",
-        urllib.request.Request(
+        lambda: urllib.request.Request(
             f"{SITE}/api/auth/token",
             data=urllib.parse.urlencode(
                 {
@@ -415,17 +415,17 @@ def _log_in() -> _Secret:
 
 def _download(source: Source, token: _Secret, target: Path) -> None:
     """Ask for a link, which works for 15 minutes, and save what it gives."""
-    answer = _ask_text(
+    link = _ask_text(
         f"asking for the link to the {source.group}",
-        urllib.request.Request(
+        lambda: urllib.request.Request(
             f"{SITE}/api/financial-data/volatility/download/pregenerated/"
             f"{source.group}",
             headers={"Authorization": f"Bearer {token.text}"},
         ),
         "download_url",
     )
-    link = _Secret(urllib.parse.urljoin(SITE, answer.text))
-    if not link.text.startswith(f"{SITE}/"):
+    address = _find_address(link)
+    if address is None:
         raise VolareError(f"the link to the {source.group} leads to another site")
 
     # Save under another name first, so a broken download never looks finished.
@@ -435,7 +435,7 @@ def _download(source: Source, token: _Secret, target: Path) -> None:
         with os.fdopen(handle, "wb") as output:
             _ask(
                 f"the download of the {source.group}",
-                urllib.request.Request(link.text),
+                lambda: urllib.request.Request(address.text),
                 lambda response: shutil.copyfileobj(response, output),
             )
         if not _is_archive(partial):
@@ -447,7 +447,18 @@ def _download(source: Source, token: _Secret, target: Path) -> None:
         partial.unlink(missing_ok=True)
 
 
-def _ask_text(what: str, request: urllib.request.Request, name: str) -> _Secret:
+def _find_address(link: _Secret) -> _Secret | None:
+    """The full address of a link, or None if it is not one of this site."""
+    try:
+        address = urllib.parse.urljoin(SITE, link.text)
+    except ValueError:
+        return None
+    return _Secret(address) if address.startswith(f"{SITE}/") else None
+
+
+def _ask_text(
+    what: str, make_request: Callable[[], urllib.request.Request], name: str
+) -> _Secret:
     """Send a request and return one text of its JSON answer."""
 
     def read(response) -> _Secret | None:
@@ -455,27 +466,32 @@ def _ask_text(what: str, request: urllib.request.Request, name: str) -> _Secret:
         text = answer.get(name) if isinstance(answer, dict) else None
         return _Secret(text) if isinstance(text, str) else None
 
-    found = _ask(what, request, read)
+    found = _ask(what, make_request, read)
     if found is None:
         raise VolareError(f"{what} failed: the answer has no {name}")
     return found
 
 
-def _ask[T](what: str, request: urllib.request.Request, read: Callable[..., T]) -> T:
+def _ask[T](
+    what: str,
+    make_request: Callable[[], urllib.request.Request],
+    read: Callable[..., T],
+) -> T:
     """Send a request and return what ``read`` makes of the response.
 
-    The error says what kind of problem it was and nothing else. It is raised after
-    the original one is over, because a traceback would print that one too.
+    Any error, also one while the request is made, is replaced by one that gives
+    its type and nothing else. The new one is raised after the original is over,
+    because a traceback would print that one too.
     """
     try:
-        with _open(request) as response:
+        with _open(make_request()) as response:
             return read(response)
     except urllib.error.HTTPError as error:
         error.close()
         problem = f"HTTP status {error.code}"
     except urllib.error.URLError as error:
         problem = type(error.reason).__name__
-    except (OSError, http.client.HTTPException, ValueError) as error:
+    except Exception as error:
         problem = type(error).__name__
     raise VolareError(f"{what} failed: {problem}")
 

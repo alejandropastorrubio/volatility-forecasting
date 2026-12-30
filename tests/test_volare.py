@@ -259,20 +259,41 @@ def test_no_output_holds_the_login_the_token_or_the_link(
     monkeypatch.setattr("sys.argv", ["volare", "--raw-dir", str(tmp_path / "raw")])
     with pytest.raises(VolareError) as caught:
         fetch(tmp_path / "raw")
-    error = caught.value
-    assert error.__context__ is None
-    # As the traceback of pytest --showlocals does, without the frame of this test.
-    shown = traceback.TracebackException(
-        type(error), error, error.__traceback__.tb_next, capture_locals=True
-    )
+    assert_nothing_leaks(caught.value)
     with pytest.raises(SystemExit) as stopped:
         volare.main()
     printed = capfd.readouterr()
-    output = [*shown.format(), str(stopped.value), printed.out, printed.err]
+    output = [str(stopped.value), printed.out, printed.err, caplog.text]
     for secret in SECRETS:
-        assert secret not in "\n".join([*output, caplog.text, repr(error)])
+        assert secret not in "\n".join(output)
     assert str(stopped.value).startswith("error: ")
     assert list((tmp_path / "raw").glob("*")) == []
+
+
+@pytest.mark.parametrize("name", [USERNAME_VARIABLE, PASSWORD_VARIABLE])
+def test_a_login_that_cannot_be_sent_is_not_shown(
+    server, tmp_path, monkeypatch, capfd, name
+):
+    """A byte that is not UTF-8 stops the request before it is sent."""
+    monkeypatch.setenv(name, f"{PASSWORD}\udcff")
+    with pytest.raises(VolareError, match="failed: UnicodeEncodeError$") as caught:
+        fetch(tmp_path)
+    assert server.asked == []
+    assert_nothing_leaks(caught.value)
+
+
+def assert_nothing_leaks(error: Exception) -> None:
+    """Look at the error as the traceback of pytest --showlocals shows it.
+
+    The frames are those of the module, without the one of the test.
+    """
+    assert error.__context__ is None
+    shown = traceback.TracebackException(
+        type(error), error, error.__traceback__.tb_next, capture_locals=True
+    )
+    text = "\n".join([*shown.format(), repr(error)])
+    for secret in (*SECRETS, "udcff"):
+        assert secret not in text
 
 
 def test_a_run_that_works_does_not_print_the_login_either(
@@ -297,6 +318,8 @@ def test_a_run_that_works_does_not_print_the_login_either(
         "https://volare.unime.it.example.org/file.zip",
         "http://volare.unime.it/file.zip",
         "file:///etc/hostname",
+        "https://[volare.unime.it/file.zip",
+        "https://volare.unime.it\u2100/file.zip",
     ],
 )
 def test_a_link_to_another_place_is_not_followed(server, tmp_path, monkeypatch, link):
@@ -306,9 +329,12 @@ def test_a_link_to_another_place_is_not_followed(server, tmp_path, monkeypatch, 
         assert request.full_url == f"{SITE}/api/auth/token"
         return server(request)
 
+    link += f"?X={SIGNATURE}"
     monkeypatch.setattr(volare, "_open", open_url)
-    with pytest.raises(VolareError, match="leads to another site"):
+    with pytest.raises(VolareError, match="leads to another site") as caught:
         fetch(tmp_path)
+    assert_nothing_leaks(caught.value)
+    assert link not in str(caught.value)
 
 
 def test_a_redirect_is_an_error_because_it_would_carry_the_token(tmp_path, monkeypatch):
