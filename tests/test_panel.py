@@ -113,6 +113,14 @@ def test_beating_most_rivals_neither_hides_a_loss_nor_makes_one_easier():
     np.testing.assert_allclose(found["lose_p_value"], 7 * 1e-6 / 2)
 
 
+@pytest.mark.parametrize("column", ["difference", "p_value"])
+def test_a_missing_number_is_refused(column):
+    table = made_up([-0.1] * 7, [0.001] * 7)
+    table.loc["garch", column] = np.nan
+    with pytest.raises(ValueError, match="missing in 5"):
+        decide({1: made_up([-0.1] * 7, [0.001] * 7), 5: table})
+
+
 def test_a_rival_that_is_clearly_worse_is_not_a_loss():
     found = decide({1: made_up([-0.5] * 6 + [0.001], [1e-9] * 6 + [0.9])})
     assert found.loc[1, "answer"] == "cannot tell"

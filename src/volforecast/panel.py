@@ -117,10 +117,14 @@ def decide(
 
     ``correct`` then corrects each of the two over the cases. The answer is
     ``wins`` or ``loses`` if the corrected value is below 5%, and ``cannot tell``
-    otherwise. Both cannot happen at once: a rival cannot be better and worse.
+    otherwise. Both cannot happen at once: a rival cannot be better and worse. A
+    missing number raises ``ValueError``.
     """
     rows = {}
     for case, table in tests.items():
+        # max() would skip a missing number, and a win needs every rival beaten.
+        if table[["difference", "p_value"]].isna().any(axis=None):
+            raise ValueError(f"a difference or a p-value is missing in {case}")
         half = table["p_value"] / 2
         ours_better = half.where(table["difference"] < 0, 1 - half)
         rows[case] = {
