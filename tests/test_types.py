@@ -81,6 +81,17 @@ def test_bad_variance_is_rejected(variance, bad):
         check_variance(variance)
 
 
+@pytest.mark.parametrize("unit", ["s", "us", "ns"])
+@pytest.mark.parametrize("first", ["1969-12-30", "2024-01-01"])
+def test_a_date_must_be_at_midnight_in_any_unit(prices, unit, first):
+    dates = pd.date_range(first, periods=3).as_unit(unit)
+    check_prices(prices.set_axis(dates))
+    for off in (pd.Timedelta(1, unit), pd.Timedelta(-1, unit)):
+        moved = dates[:1].append(dates[1:2] + off).append(dates[2:])
+        with pytest.raises(ValueError, match="midnight"):
+            check_prices(prices.set_axis(moved))
+
+
 def test_history_is_prices_plus_variance(prices, variance):
     history = make_history(prices, variance)
     assert tuple(history.columns) == HISTORY_COLUMNS

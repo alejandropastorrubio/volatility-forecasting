@@ -60,6 +60,17 @@ def test_it_forecasts_every_asset_on_its_own_scale(network, histories):
         assert all(level / 20 < forecast < 20 * level for forecast in forecasts)
 
 
+@every_network
+def test_one_pass_gives_the_same_forecasts_as_one_pass_per_horizon(network, histories):
+    model = PooledForecaster(network, settings=QUICK)
+    model.fit(histories)
+    for asset, history in histories.items():
+        one_by_one = [model.predict(asset, history, horizon) for horizon in HORIZONS]
+        # Lists of floats are equal only to the last digit.
+        assert model.predict_all(asset, history, HORIZONS) == one_by_one
+        assert model.predict_all(asset, history, (22, 1)) == one_by_one[::-2]
+
+
 def test_same_seed_gives_the_same_forecasts_and_another_seed_does_not(histories):
     def forecast(seed):
         model = PooledForecaster(TransformerNetwork, seed, settings=QUICK)

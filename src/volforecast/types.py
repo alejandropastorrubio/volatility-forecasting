@@ -42,6 +42,10 @@ class Forecaster(Protocol):
     ``history`` has the columns in ``HISTORY_COLUMNS``. Its last row is day t,
     and the caller never passes anything later.
 
+    A model that forecasts several horizons in one pass can also have
+    ``predict_all(history, horizons)``, with the list of the same forecasts. The
+    walk-forward uses it when it is there, to save time.
+
     ``runtime_checkable`` only checks that the methods exist, not their
     signatures or results.
     """
@@ -86,7 +90,10 @@ def check_dates(index: pd.Index) -> None:
         raise ValueError("dates must be timezone-naive")
     if index.hasnans:
         raise ValueError("the index has missing dates")
-    if (index != index.normalize()).any():
+    # With numpy and not with index.normalize(), which takes ten times as long.
+    # This runs before every forecast, and there are hundreds of thousands.
+    dates = index.to_numpy()
+    if (dates != dates.astype("datetime64[D]")).any():
         raise ValueError("dates must be at midnight")
     if not index.is_unique:
         raise ValueError("the index has repeated dates")
@@ -105,11 +112,7 @@ def check_prices(prices: pd.DataFrame) -> pd.DataFrame:
 def check_variance(variance: pd.Series) -> pd.Series:
     """Check a daily variance series: dates, and finite values of zero or more."""
     check_dates(variance.index)
-    values = variance.to_numpy(dtype=float)
-    if not np.isfinite(values).all():
-        raise ValueError("variance has missing or infinite values")
-    if (values < 0).any():
-        raise ValueError("variance has negative values")
+    _check_variance_values(variance)
     return variance
 
 
@@ -131,7 +134,7 @@ def check_history(history: pd.DataFrame) -> pd.DataFrame:
     _check_columns(history, HISTORY_COLUMNS)
     check_dates(history.index)
     _check_ohlc(history)
-    check_variance(history["variance"])
+    _check_variance_values(history["variance"])
     return history
 
 
@@ -174,7 +177,8 @@ def _check_columns(table: pd.DataFrame, expected: tuple[str, ...]) -> None:
 
 
 def _check_ohlc(table: pd.DataFrame) -> None:
-    values = table.loc[:, list(PRICE_COLUMNS)].to_numpy(dtype=float)
+    # The columns are checked already, and the prices are the first ones.
+    values = table.iloc[:, : len(PRICE_COLUMNS)].to_numpy(dtype=float)
     if not np.isfinite(values).all():
         raise ValueError("prices have missing or infinite values")
     if (values <= 0).any():
@@ -184,3 +188,11 @@ def _check_ohlc(table: pd.DataFrame) -> None:
         raise ValueError("high is below open or close")
     if (low > np.minimum(open_, close)).any():
         raise ValueError("low is above open or close")
+
+
+def _check_variance_values(variance: pd.Series) -> None:
+    values = variance.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("variance has missing or infinite values")
+    if (values < 0).any():
+        raise ValueError("variance has negative values")

@@ -8,7 +8,7 @@ learns what the assets share, which is how variance moves around that level. It
 is not told which asset a window comes from.
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 import pandas as pd
@@ -79,13 +79,18 @@ class PooledForecaster:
         self._fitted = fitted
 
     def predict(self, asset: str, history: pd.DataFrame, horizon: int) -> float:
+        return self.predict_all(asset, history, (horizon,))[0]
+
+    def predict_all(
+        self, asset: str, history: pd.DataFrame, horizons: Sequence[int]
+    ) -> list[float]:
         if self._fitted is None:
             raise RuntimeError("call fit before predict")
         if asset not in self._fitted:
             raise ValueError(f"the network was fitted without {asset}")
         # A trained network draws no random numbers, and fixing the seed is slow.
         with one_thread():
-            return self._fitted[asset].forecast(history, horizon)
+            return self._fitted[asset].forecast(history, horizons)
 
     def _count_epochs(
         self,

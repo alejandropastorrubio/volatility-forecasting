@@ -5,6 +5,7 @@ models that learn from several at once.
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -51,11 +52,10 @@ def walk_forward(
             model = build()
             model.fit(days.seen_on(fold[0]))
             for day in fold:
-                for horizon in horizons:
-                    forecast = float(model.predict(days.seen_on(day), horizon))
-                    rows.append(
-                        (asset, name, *days.judge(name, forecast, day, horizon))
-                    )
+                forecasts = _predict(model, (), partial(days.seen_on, day), horizons)
+                for horizon, forecast in zip(horizons, forecasts, strict=True):
+                    judged = days.judge(name, forecast, day, horizon)
+                    rows.append((asset, name, *judged))
     return _forecast_table(rows)
 
 
@@ -91,11 +91,28 @@ def walk_forward_group(
             for asset, of in days.items():
                 for date in made_on[asset].intersection(fold):
                     day = of.last(date)
-                    for horizon in horizons:
-                        forecast = float(model.predict(asset, of.seen_on(day), horizon))
+                    see = partial(of.seen_on, day)
+                    forecasts = _predict(model, (asset,), see, horizons)
+                    for horizon, forecast in zip(horizons, forecasts, strict=True):
                         judged = of.judge(name, forecast, day, horizon)
                         rows.append((asset, name, *judged))
     return _forecast_table(rows)
+
+
+def _predict(
+    model: Forecaster | GroupForecaster,
+    asset: tuple[str, ...],
+    see: Callable[[], pd.DataFrame],
+    horizons: Sequence[int],
+) -> list[float]:
+    """The forecasts of one day, one per horizon.
+
+    A network gives every horizon in one pass, so it can have a ``predict_all``
+    that saves two of three. Every call to a model sees a new copy of the days.
+    """
+    if hasattr(model, "predict_all"):
+        return model.predict_all(*asset, see(), horizons)
+    return [float(model.predict(*asset, see(), horizon)) for horizon in horizons]
 
 
 class _Days:
