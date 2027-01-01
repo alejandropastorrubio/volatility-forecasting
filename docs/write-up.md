@@ -36,7 +36,7 @@ Two of the classic models are there to be fair to that side:
 - **HAR on QLIKE.** The networks are trained on QLIKE, the loss that decides the comparison. The usual HAR is fitted by least squares. If a network beat only that one, the reason could be the loss and not the network.
 - **GARCH, scaled.** GARCH learns from daily returns. On these prices, realised variance is 21% higher on average than the squared daily return, so plain GARCH should forecast too low. It turned out not to, as the results explain.
 
-The networks read two numbers per day: the log of the variance, and the daily return divided by the square root of that variance. Their sizes and training settings were chosen on simulated prices and never changed for the real ones.
+The networks read two numbers per day: the log of the variance, and the daily return divided by the square root of that variance. Their sizes and training settings were chosen on simulated prices, and the main results use them unchanged. A section near the end tries other sizes.
 
 ## Method
 
@@ -139,7 +139,7 @@ The transformer was trained again without each of its two inputs, on the days an
 1. **A transformer of another size.** Nine sizes were compared on the first 1,000 days only, before the first day that judges anything. The winner has one layer and a width of 32, with 10,915 parameters. The size used in the main results, two layers and a width of 16, came last of the nine.
 2. **The average of two forecasts,** that of the main transformer and that of HAR on logarithms, a regression that was not in the first comparison either.
 
-The table holds the QLIKE of each one minus that of HAR on logarithms, which had the lowest error of the six models in this run at 1 and 5 days. Above zero is worse. The p-value is in brackets.
+The table holds the QLIKE of each one minus that of HAR on logarithms, which had the lowest QLIKE of the six models in this run at 1 and 5 days. Above zero is worse. The p-value is in brackets.
 
 | | 1 day | 5 days | 22 days |
 | --- | --- | --- | --- |
@@ -147,8 +147,9 @@ The table holds the QLIKE of each one minus that of HAR on logarithms, which had
 | Transformer, size chosen on the first days | +0.029 (0.108) | +0.023 (0.124) | +0.013 (0.403) |
 | Average of the main transformer and HAR on logarithms | +0.009 (0.403) | +0.002 (0.741) | -0.002 (0.779) |
 
-- **The size helps a little.** The chosen one has a lower error than the main one at every horizon, by 0.018 (0.033), 0.011 (0.094) and 0.011 (0.384). It is still behind the regression on average.
-- **The average is no better than its better half.** It beats the transformer at 1 and 5 days, by 0.038 (0.014) and 0.032 (0.013). Against the regression alone nothing can be told. So on these days the transformer does not seem to add much that the regression lacks.
+- **The chosen size did a little better than the main one,** by 0.018 (0.033), 0.011 (0.094) and 0.011 (0.384). Only the first gap would pass a single test. On average it is still behind the regression.
+- **On QLIKE, averaging did not improve on the regression alone.** The average does better than the transformer, by 0.038 (0.014) at 1 day and 0.032 (0.013) at 5, and cannot be told from the regression.
+- **On squared error it looks better.** There the average is ahead of the regression at every horizon, by 0.1% (0.939), 2.6% (0.130) and 7.0% (0.049). A few extreme days dominate that measure, and it does not decide here. It is a reason to look again on other data, not a result.
 
 [The tables](../results/bitcoin/exploratory/results.md), and [the nine sizes](../results/bitcoin/exploratory/sizes.csv).
 
