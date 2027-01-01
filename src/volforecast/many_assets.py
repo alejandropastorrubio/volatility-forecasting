@@ -413,6 +413,8 @@ DATA_NOTES = {
 }
 """What a reader must know about each kind of data, with its attribution."""
 
+DATA_NAMES = {"simulated": "simulated", "volare": "VOLARE"}
+
 WORDS = {
     "wins": "the transformer wins",
     "loses": "the transformer loses",
@@ -429,7 +431,9 @@ def to_markdown(
     everything = tests[tests["scope"] == EVERYTHING]
     main_tests = _pick(everything, "qlike", "all")
     lines = [
-        f"# {data.capitalize()} data, {window} window",
+        f"# Results on 50 assets, {DATA_NAMES[data]} data, {window} window"
+        if data == "volare"
+        else f"# Results on {DATA_NAMES[data]} data, {window} window",
         "",
         DATA_NOTES[data],
         "",
@@ -491,6 +495,8 @@ def to_markdown(
         "rule, with the Benjamini-Hochberg correction for the number of assets.",
         "",
         *_count_assets(answers, groups),
+        "",
+        *_count_signs(answers, found["assets"]),
         "",
         *_without_each(answers, groups),
         "",
@@ -607,6 +613,23 @@ def _count_assets(answers: pd.DataFrame, groups: Groups) -> list[str]:
             cells.append(f"wins {counts[0]}, loses {counts[1]}")
         rows.append([f"{group} ({len(histories)})", *cells])
     return _table(["Group", *map(_ahead, HORIZONS)], rows)
+
+
+def _count_signs(answers: pd.DataFrame, assets: pd.DataFrame) -> list[str]:
+    """On how many assets the error is larger, whether or not it is clear."""
+    gaps = assets.set_index(["horizon", "rival"])["difference"].sort_index()
+    counts = []
+    for horizon in HORIZONS:
+        rival = answers.loc[(EVERYTHING, horizon), "best_rival"]
+        of_assets = gaps.loc[(horizon, rival)]
+        larger = (of_assets > 0).sum()
+        counts.append(f"{larger} of {len(of_assets)} at {_ahead(horizon)} (`{rival}`)")
+    return [
+        "Clear or not, this is on how many assets the mean error of the transformer "
+        "is larger than that of the classic model with the lowest error over all "
+        f"groups, which is in brackets: {', '.join(counts)}. Each asset uses all of "
+        "its own days here, not only the shared ones."
+    ]
 
 
 def _without_each(answers: pd.DataFrame, groups: Groups) -> list[str]:

@@ -2,7 +2,7 @@
 
 **Choice:** one-minute BTC/USD prices from the Bitstamp exchange, published on GitHub as [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data). It is the only source found that has intraday prices, covers more than ten years, comes with a licence that allows publishing results and data, and can be downloaded from the environment where this project runs.
 
-It is one asset, and the research question needs several. [VOLARE](decisions/2026-12-27-volare.md) was accepted for that on 27 December 2026, and [its files load now](#volare). No model has run on them yet.
+It is one asset, and the research question needs several. [VOLARE](decisions/2026-12-27-volare.md) was accepted for that on 27 December 2026, and [its files](#volare) gave [the results on 50 assets](write-up-many-assets.md).
 
 All pages were read on 23 December 2026, except the ones marked with another date.
 

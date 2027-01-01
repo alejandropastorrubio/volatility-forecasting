@@ -134,8 +134,8 @@ The transformer was trained again without each of its two inputs, on the days an
 
 ## Limits
 
-- **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. Data for more assets is the next step.
-- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. So could one trained on many assets at once.
+- **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. [The same race on 50 assets](write-up-many-assets.md) came later, with the same answer.
+- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
 - **Two inputs.** All models see daily numbers only. A network that reads the intraday path directly is a different question.
 - **The measure is an estimate.** Realised variance from 5-minute returns is noisy and carries some noise of the trading itself. All models are judged by the same measure.
 - **The licence of the prices** is not fully clear, as [data sources](data-sources.md) explains, so the repository publishes no prices and no daily series.

@@ -1,0 +1,316 @@
+data,window,scope,horizon,win_p_value,lose_p_value,best_rival,win_p_value_corrected,lose_p_value_corrected,answer
+volare,expanding,all groups,1,0.9108751758040461,0.6238737693716774,har-log,1.0,1.0,cannot tell
+volare,expanding,all groups,5,0.8766024216896482,0.8637830481724627,har-log,1.0,1.0,cannot tell
+volare,expanding,all groups,22,0.8901551411845425,0.7689140117082023,har-log,1.0,1.0,cannot tell
+volare,expanding,forex,1,0.9880326386257787,0.08377152961954892,har-log,1.0,0.7539437665759403,cannot tell
+volare,expanding,forex,5,0.9704418070798566,0.20690735044100372,har-log,1.0,1.0,cannot tell
+volare,expanding,forex,22,0.9124326799734553,0.6129712401858126,har-log,1.0,1.0,cannot tell
+volare,expanding,futures,1,0.9466659334467682,0.37333846587262265,har-log,1.0,1.0,cannot tell
+volare,expanding,futures,5,0.9213556150054724,0.5505106949616935,har-log,1.0,1.0,cannot tell
+volare,expanding,futures,22,0.9235558453876032,0.5351090822867779,har-log,1.0,1.0,cannot tell
+volare,expanding,stocks,1,0.8694468987441466,0.9138717087909738,har-log,1.0,1.0,cannot tell
+volare,expanding,stocks,5,0.8525698473857694,1.0,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,stocks,22,0.8784400762136626,0.8509194665043618,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,all assets,1,0.8815660941874928,0.8290373406875506,har-log,1.0,1.0,cannot tell
+volare,expanding,all assets,5,0.8586824764372442,0.9892226649392909,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,all assets,22,0.881683740682426,0.8282138152230176,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,without AAPL,1,0.9103959060223304,0.6272286578436869,har-log,1.0,1.0,cannot tell
+volare,expanding,without AAPL,5,0.8759602827359307,0.8682780208484848,har-log,1.0,1.0,cannot tell
+volare,expanding,without AAPL,22,0.8895283459460671,0.7733015783775302,har-log,1.0,1.0,cannot tell
+volare,expanding,without ADBE,1,0.9105333893811689,0.6262662743318177,har-log,1.0,1.0,cannot tell
+volare,expanding,without ADBE,5,0.8762450604902645,0.8662845765681484,har-log,1.0,1.0,cannot tell
+volare,expanding,without ADBE,22,0.8896703967794354,0.7723072225439523,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMD,1,0.9096349248754485,0.6325555258718605,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMD,5,0.8756350025322115,0.8705549822745196,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMD,22,0.8893555626174532,0.7745110616778277,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMGN,1,0.9103025938515399,0.6278818430392208,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMGN,5,0.8759697061636332,0.8682120568545674,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMGN,22,0.8896195448273765,0.7726631862083646,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMZN,1,0.9099615328184748,0.6302692702706764,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMZN,5,0.8764669360913683,0.8647314473604221,har-log,1.0,1.0,cannot tell
+volare,expanding,without AMZN,22,0.8900500308470825,0.7696497840704228,har-log,1.0,1.0,cannot tell
+volare,expanding,without AXP,1,0.9113882269063084,0.6202824116558413,har-log,1.0,1.0,cannot tell
+volare,expanding,without AXP,5,0.8769843360724922,0.8611096474925549,har-log,1.0,1.0,cannot tell
+volare,expanding,without AXP,22,0.8906226220050176,0.7656416459648766,har-log,1.0,1.0,cannot tell
+volare,expanding,without BA,1,0.9121502689327307,0.6149481174708854,har-log,1.0,1.0,cannot tell
+volare,expanding,without BA,5,0.8773083391093696,0.8588416262344131,har-log,1.0,1.0,cannot tell
+volare,expanding,without BA,22,0.8910316430602128,0.7627784985785107,har-log,1.0,1.0,cannot tell
+volare,expanding,without CAT,1,0.910022726621282,0.6298409136510258,har-log,1.0,1.0,cannot tell
+volare,expanding,without CAT,5,0.8760385303151239,0.8677302877941326,har-log,1.0,1.0,cannot tell
+volare,expanding,without CAT,22,0.8896335180384554,0.7725653737308125,har-log,1.0,1.0,cannot tell
+volare,expanding,without CRM,1,0.9107085886357646,0.6250398795496475,har-log,1.0,1.0,cannot tell
+volare,expanding,without CRM,5,0.8766633938508587,0.8633562430439893,har-log,1.0,1.0,cannot tell
+volare,expanding,without CRM,22,0.8901262465993984,0.769116273804211,har-log,1.0,1.0,cannot tell
+volare,expanding,without CSCO,1,0.910940795358105,0.6234144324932649,har-log,1.0,1.0,cannot tell
+volare,expanding,without CSCO,5,0.8766695944152645,0.8633128390931486,har-log,1.0,1.0,cannot tell
+volare,expanding,without CSCO,22,0.8900231464592983,0.7698379747849122,har-log,1.0,1.0,cannot tell
+volare,expanding,without CVX,1,0.911599914881035,0.6188005958327552,har-log,1.0,1.0,cannot tell
+volare,expanding,without CVX,5,0.8770009640356209,0.8609932517506538,har-log,1.0,1.0,cannot tell
+volare,expanding,without CVX,22,0.8907645086735921,0.764648439284855,har-log,1.0,1.0,cannot tell
+volare,expanding,without DIS,1,0.9112442406548863,0.6212903154157959,har-log,1.0,1.0,cannot tell
+volare,expanding,without DIS,5,0.8767151341513804,0.8629940609403375,har-log,1.0,1.0,cannot tell
+volare,expanding,without DIS,22,0.89036647207584,0.7674346954691202,har-log,1.0,1.0,cannot tell
+volare,expanding,without GE,1,0.9106117071947835,0.6257180496365158,har-log,1.0,1.0,cannot tell
+volare,expanding,without GE,5,0.8762962819327054,0.8659260264710624,har-log,1.0,1.0,cannot tell
+volare,expanding,without GE,22,0.8898155021534035,0.7712914849261752,har-log,1.0,1.0,cannot tell
+volare,expanding,without GOOGL,1,0.9105517994764766,0.626137403664664,har-log,1.0,1.0,cannot tell
+volare,expanding,without GOOGL,5,0.8764946380718477,0.8645375334970662,har-log,1.0,1.0,cannot tell
+volare,expanding,without GOOGL,22,0.8898998294727505,0.7707011936907466,har-log,1.0,1.0,cannot tell
+volare,expanding,without GS,1,0.9104502758461712,0.6268480690768015,har-log,1.0,1.0,cannot tell
+volare,expanding,without GS,5,0.8761128734256307,0.867209886020585,har-log,1.0,1.0,cannot tell
+volare,expanding,without GS,22,0.8896622103388676,0.7723645276279267,har-log,1.0,1.0,cannot tell
+volare,expanding,without HD,1,0.9112356433025155,0.6213504968823915,har-log,1.0,1.0,cannot tell
+volare,expanding,without HD,5,0.8769720012093523,0.8611959915345342,har-log,1.0,1.0,cannot tell
+volare,expanding,without HD,22,0.8907544304710213,0.7647189867028508,har-log,1.0,1.0,cannot tell
+volare,expanding,without HON,1,0.9116475493538365,0.6184671545231444,har-log,1.0,1.0,cannot tell
+volare,expanding,without HON,5,0.8772895822141964,0.8589729245006252,har-log,1.0,1.0,cannot tell
+volare,expanding,without HON,22,0.8910247148559286,0.7628269960084998,har-log,1.0,1.0,cannot tell
+volare,expanding,without IBM,1,0.9105942612438884,0.625840171292781,har-log,1.0,1.0,cannot tell
+volare,expanding,without IBM,5,0.8763333138552974,0.8656668030129179,har-log,1.0,1.0,cannot tell
+volare,expanding,without IBM,22,0.8898277442845242,0.7712057900083309,har-log,1.0,1.0,cannot tell
+volare,expanding,without JNJ,1,0.9110003917739218,0.6229972575825475,har-log,1.0,1.0,cannot tell
+volare,expanding,without JNJ,5,0.8769579070953257,0.8612946503327199,har-log,1.0,1.0,cannot tell
+volare,expanding,without JNJ,22,0.8904277599832143,0.7670056801174997,har-log,1.0,1.0,cannot tell
+volare,expanding,without JPM,1,0.911286548517627,0.6209941603766108,har-log,1.0,1.0,cannot tell
+volare,expanding,without JPM,5,0.8769927480736841,0.8610507634842113,har-log,1.0,1.0,cannot tell
+volare,expanding,without JPM,22,0.8908553029497356,0.7640128793518509,har-log,1.0,1.0,cannot tell
+volare,expanding,without KO,1,0.9113818172010666,0.6203272795925339,har-log,1.0,1.0,cannot tell
+volare,expanding,without KO,5,0.8768187219663057,0.8622689462358599,har-log,1.0,1.0,cannot tell
+volare,expanding,without KO,22,0.8911458427071649,0.7619791010498457,har-log,1.0,1.0,cannot tell
+volare,expanding,without MCD,1,0.9118158362900153,0.617289145969893,har-log,1.0,1.0,cannot tell
+volare,expanding,without MCD,5,0.8774096790141526,0.858132246900932,har-log,1.0,1.0,cannot tell
+volare,expanding,without MCD,22,0.8911245035462774,0.7621284751760584,har-log,1.0,1.0,cannot tell
+volare,expanding,without META,1,0.9102250492378821,0.6284246553348256,har-log,1.0,1.0,cannot tell
+volare,expanding,without META,5,0.8760193721851872,0.8678643947036895,har-log,1.0,1.0,cannot tell
+volare,expanding,without META,22,0.8891480556582482,0.7759636103922628,har-log,1.0,1.0,cannot tell
+volare,expanding,without MMM,1,0.9111196701118244,0.6221623092172294,har-log,1.0,1.0,cannot tell
+volare,expanding,without MMM,5,0.8768823677324881,0.8618234258725835,har-log,1.0,1.0,cannot tell
+volare,expanding,without MMM,22,0.8900572232599431,0.7695994371803985,har-log,1.0,1.0,cannot tell
+volare,expanding,without MRK,1,0.9101884015551158,0.6286811891141892,har-log,1.0,1.0,cannot tell
+volare,expanding,without MRK,5,0.8758594454103342,0.8689838821276604,har-log,1.0,1.0,cannot tell
+volare,expanding,without MRK,22,0.8898136326060739,0.7713045717574825,har-log,1.0,1.0,cannot tell
+volare,expanding,without MSFT,1,0.9116079270563183,0.6187445106057717,har-log,1.0,1.0,cannot tell
+volare,expanding,without MSFT,5,0.8772901973400343,0.8589686186197597,har-log,1.0,1.0,cannot tell
+volare,expanding,without MSFT,22,0.8906738726410892,0.7652828915123755,har-log,1.0,1.0,cannot tell
+volare,expanding,without NFLX,1,0.9105255588788623,0.6263210878479637,har-log,1.0,1.0,cannot tell
+volare,expanding,without NFLX,5,0.8772018303232305,0.8595871877373864,har-log,1.0,1.0,cannot tell
+volare,expanding,without NFLX,22,0.890046347567542,0.7696755670272062,har-log,1.0,1.0,cannot tell
+volare,expanding,without NKE,1,0.9106966600404772,0.6251233797166594,har-log,1.0,1.0,cannot tell
+volare,expanding,without NKE,5,0.8765949923116714,0.8638350538183004,har-log,1.0,1.0,cannot tell
+volare,expanding,without NKE,22,0.8902362375913355,0.7683463368606513,har-log,1.0,1.0,cannot tell
+volare,expanding,without NVDA,1,0.9100209559141355,0.6298533086010518,har-log,1.0,1.0,cannot tell
+volare,expanding,without NVDA,5,0.8756044842943183,0.8707686099397722,har-log,1.0,1.0,cannot tell
+volare,expanding,without NVDA,22,0.8889802489419539,0.7771382574063225,har-log,1.0,1.0,cannot tell
+volare,expanding,without ORCL,1,0.9104197553965104,0.627061712224427,har-log,1.0,1.0,cannot tell
+volare,expanding,without ORCL,5,0.8763057552044347,0.8658597135689574,har-log,1.0,1.0,cannot tell
+volare,expanding,without ORCL,22,0.8886920177586725,0.7791558756892928,har-log,1.0,1.0,cannot tell
+volare,expanding,without PG,1,0.911428955691416,0.6199973101600879,har-log,1.0,1.0,cannot tell
+volare,expanding,without PG,5,0.8767590229285911,0.8626868394998624,har-log,1.0,1.0,cannot tell
+volare,expanding,without PG,22,0.8907075249267922,0.7650473255124548,har-log,1.0,1.0,cannot tell
+volare,expanding,without PM,1,0.9109735134715398,0.6231854056992217,har-log,1.0,1.0,cannot tell
+volare,expanding,without PM,5,0.8767131246502045,0.8630081274485688,har-log,1.0,1.0,cannot tell
+volare,expanding,without PM,22,0.8904356163917051,0.7669506852580643,har-log,1.0,1.0,cannot tell
+volare,expanding,without SHW,1,0.9111989404868005,0.6216074165923965,har-log,1.0,1.0,cannot tell
+volare,expanding,without SHW,5,0.8769587034980738,0.8612890755134833,har-log,1.0,1.0,cannot tell
+volare,expanding,without SHW,22,0.890809896578873,0.764330723947889,har-log,1.0,1.0,cannot tell
+volare,expanding,without TRV,1,0.9114047862632367,0.6201664961573429,har-log,1.0,1.0,cannot tell
+volare,expanding,without TRV,5,0.8770030354735661,0.8609787516850376,har-log,1.0,1.0,cannot tell
+volare,expanding,without TRV,22,0.8909660547255762,0.7632376169209665,har-log,1.0,1.0,cannot tell
+volare,expanding,without TSLA,1,0.9104485521300998,0.6268601350893015,har-log,1.0,1.0,cannot tell
+volare,expanding,without TSLA,5,0.8757656921431101,0.8696401549982296,har-log,1.0,1.0,cannot tell
+volare,expanding,without TSLA,22,0.8894577910303907,0.7737954627872652,har-log,1.0,1.0,cannot tell
+volare,expanding,without UNH,1,0.9109498705485726,0.623350906159992,har-log,1.0,1.0,cannot tell
+volare,expanding,without UNH,5,0.8767902110187257,0.8624685228689203,har-log,1.0,1.0,cannot tell
+volare,expanding,without UNH,22,0.8902719123457854,0.7680966135795022,har-log,1.0,1.0,cannot tell
+volare,expanding,without V,1,0.9112800371079806,0.6210397402441361,har-log,1.0,1.0,cannot tell
+volare,expanding,without V,5,0.877081441574941,0.8604299089754134,har-log,1.0,1.0,cannot tell
+volare,expanding,without V,22,0.8902988864086433,0.7679077951394969,har-log,1.0,1.0,cannot tell
+volare,expanding,without VZ,1,0.9107221868951689,0.6249446917338175,har-log,1.0,1.0,cannot tell
+volare,expanding,without VZ,5,0.8764481817626241,0.8648627276616315,har-log,1.0,1.0,cannot tell
+volare,expanding,without VZ,22,0.890004392330735,0.7699692536848548,har-log,1.0,1.0,cannot tell
+volare,expanding,without WMT,1,0.9108740148756727,0.6238818958702914,har-log,1.0,1.0,cannot tell
+volare,expanding,without WMT,5,0.8766707316018295,0.8633048787871934,har-log,1.0,1.0,cannot tell
+volare,expanding,without WMT,22,0.8899988227938407,0.7700082404431152,har-log,1.0,1.0,cannot tell
+volare,expanding,without XOM,1,0.9115394388648276,0.619223927946207,har-log,1.0,1.0,cannot tell
+volare,expanding,without XOM,5,0.8768780060173494,0.8618539578785539,har-log,1.0,1.0,cannot tell
+volare,expanding,without XOM,22,0.8903725724294198,0.7673919929940614,har-log,1.0,1.0,cannot tell
+volare,expanding,without C,1,0.9092349885572705,0.6353550800991067,har-log,1.0,1.0,cannot tell
+volare,expanding,without C,5,0.8786151717853522,0.8496937975025346,har-qlike,1.0,1.0,cannot tell
+volare,expanding,without C,22,0.8894467913009815,0.7738724608931297,har-log,1.0,1.0,cannot tell
+volare,expanding,without CL,1,0.9364406385874364,0.444915529887945,har-log,1.0,1.0,cannot tell
+volare,expanding,without CL,5,0.8902761184197381,0.7680671710618334,har-log,1.0,1.0,cannot tell
+volare,expanding,without CL,22,0.9370480641656704,0.44066355084030695,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,without ES,1,0.9049948338998666,0.665036162700934,har-log,1.0,1.0,cannot tell
+volare,expanding,without ES,5,0.8743315465505598,0.8796791741460815,har-log,1.0,1.0,cannot tell
+volare,expanding,without ES,22,0.8897665177764686,0.7716343755647195,har-log-pooled,1.0,1.0,cannot tell
+volare,expanding,without GC,1,0.905927955765337,0.6585043096426408,har-log,1.0,1.0,cannot tell
+volare,expanding,without GC,5,0.8729558160304686,0.88930928778672,har-log,1.0,1.0,cannot tell
+volare,expanding,without GC,22,0.8825814505400529,0.8219298462196298,har-log,1.0,1.0,cannot tell
+volare,expanding,without NG,1,0.9061349828687798,0.6570551199185414,har-log,1.0,1.0,cannot tell
+volare,expanding,without NG,5,0.8715451520548566,0.8991839356160037,har-qlike,1.0,1.0,cannot tell
+volare,expanding,without NG,22,0.8755856165675951,0.870900684026834,har-log,1.0,1.0,cannot tell
+volare,expanding,without AUDUSD,1,0.9150375348412814,0.5947372561110305,har-log,1.0,1.0,cannot tell
+volare,expanding,without AUDUSD,5,0.8766038045518785,0.8637733681368507,har-log,1.0,1.0,cannot tell
+volare,expanding,without AUDUSD,22,0.8920841071673753,0.7554112498283729,har-log,1.0,1.0,cannot tell
+volare,expanding,without EURUSD,1,0.9099632910879697,0.6302569623842121,har-log,1.0,1.0,cannot tell
+volare,expanding,without EURUSD,5,0.8756869546906856,0.8701913171652009,har-log,1.0,1.0,cannot tell
+volare,expanding,without EURUSD,22,0.8916217380744722,0.7586478334786946,har-log,1.0,1.0,cannot tell
+volare,expanding,without GBPUSD,1,0.9094976916019334,0.6335161587864663,har-log,1.0,1.0,cannot tell
+volare,expanding,without GBPUSD,5,0.8763698493011174,0.8654110548921783,har-log,1.0,1.0,cannot tell
+volare,expanding,without GBPUSD,22,0.8911278694999394,0.7621049135004243,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDCAD,1,0.9076170140881301,0.6466809013830892,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDCAD,5,0.8732651398519383,0.8871440210364318,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDCAD,22,0.888064221437194,0.7835504499396421,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDJPY,1,0.9121599754065576,0.614880172154097,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDJPY,5,0.8809410202712474,0.833412858101268,har-log,1.0,1.0,cannot tell
+volare,expanding,without USDJPY,22,0.887812240382848,0.785314317320064,har-log,1.0,1.0,cannot tell
+volare,expanding,AAPL,1,0.9298716896197852,0.4908981726615038,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,ADBE,1,0.9198496832342339,0.5610522173603628,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,AMD,1,0.9997910726778441,0.0014624912550915692,har-qlike,0.9997910726778441,0.07312456275457846,cannot tell
+volare,expanding,AMGN,1,0.9290727294365299,0.496490893944291,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,AMZN,1,0.6877151051456731,1.0,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,AUDUSD,1,0.8211351538938907,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,AXP,1,0.8498345890418324,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,BA,1,0.8537083755162654,1.0,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,C,1,0.44270376520073024,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,CAT,1,0.9800952347141041,0.13933335700127136,har-log-pooled,0.9997910726778441,0.8212070319105813,cannot tell
+volare,expanding,CL,1,0.889316733723396,0.7747828639362278,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,CRM,1,0.8071035172667889,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,CSCO,1,0.8579018048313944,0.9946873661802389,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,CVX,1,0.843898393397745,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,DIS,1,0.8509335217819509,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,ES,1,0.9886257346432179,0.07961985749747469,har-qlike,0.9997910726778441,0.5687132678391049,cannot tell
+volare,expanding,EURUSD,1,0.997179432861264,0.01974396997115213,har-log-pooled,0.9997910726778441,0.1974396997115213,cannot tell
+volare,expanding,GBPUSD,1,0.9988774094250752,0.007858134024473662,har-log-pooled,0.9997910726778441,0.17223801780094222,cannot tell
+volare,expanding,GC,1,0.99849330693605,0.010546851447650107,har-log-pooled,0.9997910726778441,0.17223801780094222,cannot tell
+volare,expanding,GE,1,0.8853490808001113,0.8025564343992208,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,GOOGL,1,0.8144588585919748,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,GS,1,0.9169604997776009,0.581276501556794,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,HD,1,0.8573143594403879,0.9987994839172846,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,HON,1,0.8390104938828999,1.0,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,IBM,1,0.899333298700784,0.7046669090945117,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,JNJ,1,0.8480759114857607,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,JPM,1,0.8394075648337641,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,KO,1,0.8565037311716255,1.0,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,MCD,1,0.8412405922356913,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,META,1,0.973367591027495,0.18642686280753473,har-log-pooled,0.9997910726778441,0.9321343140376737,cannot tell
+volare,expanding,MMM,1,0.8298095228227733,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,MRK,1,0.9479109418726237,0.3646234068916341,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,MSFT,1,0.6563148596633346,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,NFLX,1,0.5731333449660863,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,NG,1,0.9788832477508708,0.14781726574390464,har-log-pooled,0.9997910726778441,0.8212070319105813,cannot tell
+volare,expanding,NKE,1,0.8855270019372758,0.8013109864390691,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,NVDA,1,0.9906131682090874,0.06570782253638818,har-log-pooled,0.9997910726778441,0.5475651878032349,cannot tell
+volare,expanding,ORCL,1,0.9126713974732381,0.6113002176873332,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,PG,1,0.853972521130879,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,PM,1,0.8646517475003335,0.9474377674976657,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,SHW,1,0.8186821103289736,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,TRV,1,0.8467041453120583,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,TSLA,1,0.918817946195478,0.5682743766316543,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,UNH,1,0.8492162737641407,1.0,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,USDCAD,1,0.9980315655108464,0.013779041424075378,har-log,0.9997910726778441,0.17223801780094222,cannot tell
+volare,expanding,USDJPY,1,0.9476759547593591,0.36626831668448656,har-log,0.9997910726778441,1.0,cannot tell
+volare,expanding,V,1,0.8290173028811367,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,VZ,1,0.8826317963915362,0.8215774252592465,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,WMT,1,0.8468912309246344,1.0,har-log-pooled,0.9997910726778441,1.0,cannot tell
+volare,expanding,XOM,1,0.855661063141647,1.0,har-qlike,0.9997910726778441,1.0,cannot tell
+volare,expanding,AAPL,5,0.9222061405224218,0.5445570163430475,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,ADBE,5,0.9117843996002877,0.6175092027979863,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,AMD,5,0.9994423094286742,0.003903833999280737,har-log,0.9994423094286742,0.19519169996403685,cannot tell
+volare,expanding,AMGN,5,0.9138415153990004,0.6031093922069973,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,AMZN,5,0.31221532075152686,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,AUDUSD,5,0.9378156137235345,0.4352907039352585,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,AXP,5,0.8410365645625303,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,BA,5,0.849972882332717,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,C,5,0.38660980983076265,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,CAT,5,0.9339420401319236,0.4624057190765347,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,CL,5,0.8774799961063418,0.8576400272556077,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,CRM,5,0.7464487399167399,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,CSCO,5,0.8413635764179164,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,CVX,5,0.8480588663367241,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,DIS,5,0.8551091797950432,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,ES,5,0.969968822145203,0.21021824498357922,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,EURUSD,5,0.99847276392367,0.010690652534309897,har-log-pooled,0.9994423094286742,0.2672663133577474,cannot tell
+volare,expanding,GBPUSD,5,0.9152303899813035,0.5933872701308758,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,GC,5,0.9964871704073406,0.024589807148615916,har-log-pooled,0.9994423094286742,0.4098301191435986,cannot tell
+volare,expanding,GE,5,0.8749278648989292,0.8755049457074959,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,GOOGL,5,0.7692423081477123,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,GS,5,0.9021051926686094,0.6852636513197339,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,HD,5,0.8409882611696143,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,HON,5,0.8294275576488358,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,IBM,5,0.874533001912623,0.8782689866116393,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,JNJ,5,0.8436502014949837,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,JPM,5,0.8323394106970429,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,KO,5,0.8552884072671938,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,MCD,5,0.8303015777041995,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,META,5,0.9603624882546565,0.2774625822174043,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,MMM,5,0.8182342226170909,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,MRK,5,0.9305791958587433,0.4859456289887971,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,MSFT,5,0.743485004043247,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,NFLX,5,0.03626192968473663,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,NG,5,0.9924451395374417,0.05288402323790786,har-log-pooled,0.9994423094286742,0.5288402323790786,cannot tell
+volare,expanding,NKE,5,0.8487876264507884,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,NVDA,5,0.9788630893845381,0.147958374308233,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,ORCL,5,0.8806096719812457,0.8357322961312799,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,PG,5,0.8563687489516922,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,PM,5,0.848286681636985,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,SHW,5,0.8130448502433845,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,TRV,5,0.8422600646082958,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,TSLA,5,0.9527291550568273,0.3308959146022088,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,UNH,5,0.820928890076966,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,USDCAD,5,0.9944659592264565,0.038738285414804285,har-log,0.9994423094286742,0.48422856768505357,cannot tell
+volare,expanding,USDJPY,5,0.540151119263033,1.0,har-log,0.9994423094286742,1.0,cannot tell
+volare,expanding,V,5,0.8151691228476133,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,VZ,5,0.8635361248747766,0.9552471258765638,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,WMT,5,0.8256434618811481,1.0,har-log-pooled,0.9994423094286742,1.0,cannot tell
+volare,expanding,XOM,5,0.855446866362859,1.0,har-qlike,0.9994423094286742,1.0,cannot tell
+volare,expanding,AAPL,22,0.9528675254197235,0.3299273220619353,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,ADBE,22,0.948187044522518,0.36269068834237395,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,AMD,22,0.997671317292625,0.01630077895162474,har-log,0.997671317292625,0.815038947581237,cannot tell
+volare,expanding,AMGN,22,0.9443194691566494,0.38976371590345393,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,AMZN,22,0.5460309122346172,1.0,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,AUDUSD,22,0.8845251121159072,0.8083242151886494,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,AXP,22,0.8588328665254759,0.988169934321669,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,BA,22,0.8532845896478635,1.0,ewma,0.997671317292625,1.0,cannot tell
+volare,expanding,C,22,0.7130009484230916,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,CAT,22,0.9862312506758324,0.09638124526917324,har-log-pooled,0.997671317292625,0.990271748044222,cannot tell
+volare,expanding,CL,22,0.8620240390485752,0.9658317266599739,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,CRM,22,0.8108937237936646,1.0,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,CSCO,22,0.9027355464619723,0.680851174766194,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,CVX,22,0.8591522827787068,0.9859340205490523,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,DIS,22,0.873973756908903,0.882183701637679,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,ES,22,0.9830239128906705,0.11883260976530663,har-log,0.997671317292625,0.990271748044222,cannot tell
+volare,expanding,EURUSD,22,0.7116104268008633,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,GBPUSD,22,0.1257728258868323,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,GC,22,0.8882938624049237,0.7819429631655341,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,GE,22,0.8904046966067938,0.7671671237524436,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,GOOGL,22,0.962170110353322,0.26480922752674596,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,GS,22,0.9455060283454333,0.38145780158196696,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,HD,22,0.8468344248226755,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,HON,22,0.8274618841315513,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,IBM,22,0.9152356103048701,0.5933507278659093,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,JNJ,22,0.8477607981113777,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,JPM,22,0.8393636264425137,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,KO,22,0.8501190546615636,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,MCD,22,0.8485167936001292,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,META,22,0.988573035672966,0.07998875028923835,har-log-pooled,0.997671317292625,0.990271748044222,cannot tell
+volare,expanding,MMM,22,0.8815780084093224,0.828953941134743,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,MRK,22,0.9757101870862644,0.17002869039614887,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,MSFT,22,0.830491379287467,1.0,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,NFLX,22,0.37821417404735225,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,NG,22,0.9939049941372657,0.04266504103913982,har-log-pooled,0.997671317292625,0.990271748044222,cannot tell
+volare,expanding,NKE,22,0.8635710900367153,0.955002369742993,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,NVDA,22,0.9851068165929722,0.10425228384919483,har-log-pooled,0.997671317292625,0.990271748044222,cannot tell
+volare,expanding,ORCL,22,0.9715786342644099,0.19894956014913046,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,PG,22,0.8564015706599192,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,PM,22,0.8547984973462911,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,SHW,22,0.8293007857255811,1.0,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,TRV,22,0.8407725958370685,1.0,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,TSLA,22,0.9427778164953269,0.40055528453271183,har-qlike,0.997671317292625,1.0,cannot tell
+volare,expanding,UNH,22,0.8754502849008498,0.8718480056940517,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,USDCAD,22,0.9421692920148697,0.40481495589591243,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,USDJPY,22,0.9132810920503348,0.6070323556476563,har-log,0.997671317292625,1.0,cannot tell
+volare,expanding,V,22,0.8655842269528365,0.9409104113301442,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,VZ,22,0.9039656011043404,0.672240792269617,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,WMT,22,0.9452815492889141,0.3830291549776016,har-log-pooled,0.997671317292625,1.0,cannot tell
+volare,expanding,XOM,22,0.868138387658195,0.9230312863926353,garch-scaled,0.997671317292625,1.0,cannot tell
