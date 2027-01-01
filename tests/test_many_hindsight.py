@@ -1,20 +1,32 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
 pytest.importorskip("torch", reason="needs uv run --group neural")
 
 from volforecast import many_hindsight  # noqa: E402
-from volforecast.many_assets import MODELS, simulated_groups  # noqa: E402
+from volforecast.many_assets import (  # noqa: E402
+    EVERYTHING,
+    MODELS,
+    challenge,
+    scopes_of,
+    simulated_groups,
+)
 from volforecast.many_hindsight import (  # noqa: E402
     RIVAL,
     by_year,
     gaps,
     in_crash,
     levels,
+    losses_on,
+    other_limits,
     outside_the_past,
+    share_of_assets,
+    smallest_clear_gap,
     to_markdown,
 )
+from volforecast.panel import RIVALS  # noqa: E402
 from volforecast.targets import forward_mean_variance  # noqa: E402
 from volforecast.types import HORIZONS  # noqa: E402
 from volforecast.verdict import CHALLENGER  # noqa: E402
@@ -81,6 +93,49 @@ def test_the_years_add_up_to_the_whole(groups, tables):
     for horizon in HORIZONS:
         mean = np.average(years[horizon], weights=years["days"])
         assert mean == pytest.approx(whole.loc[horizon, "all"])
+
+
+def test_other_limits_leave_out_the_days_they_name(groups, tables, crash, monkeypatch):
+    same, part = (crash[0], crash[-1]), (crash[0], crash[9])
+    monkeypatch.setattr(many_hindsight, "OTHER_CRASHES", (same, part))
+    found = other_limits(groups, tables)
+    expected = gaps(groups, tables)["lose_p_value_corrected"]
+    np.testing.assert_allclose(found.loc[same, "lose_p_value_corrected"], expected)
+    # With thirty days of the crash left in, no rival is beaten.
+    monkeypatch.setattr(many_hindsight, "CRASH", part)
+    fewer = gaps(groups, tables)
+    assert (fewer["outside"] > 0.01).all()
+    np.testing.assert_allclose(
+        found.loc[part, "lose_p_value_corrected"], fewer["lose_p_value_corrected"]
+    )
+
+
+def test_the_shares_of_the_assets_add_up(groups, tables):
+    found = share_of_assets(groups, tables)
+    asset = next(iter(groups["futures"]))
+    fewer = {
+        name: {a: history for a, history in histories.items() if a != asset}
+        for name, histories in groups.items()
+    }
+    rest = {a: table for a, table in tables.items() if a != asset}
+    for horizon in HORIZONS:
+        assert found["share", horizon].sum() == pytest.approx(1)
+        # The gap without one asset, worked out from the tables without it.
+        expected = gaps(fewer, rest).loc[horizon, "all"]
+        assert found.loc[asset, ("without", horizon)] == pytest.approx(expected)
+
+
+def test_the_smallest_clear_gap_is_where_the_answer_turns(groups, tables):
+    limits = smallest_clear_gap(groups, tables)
+    for horizon in HORIZONS:
+        daily = scopes_of(groups, losses_on(tables, horizon, None))[EVERYTHING]
+        row = challenge(daily, horizon, RIVALS).loc[RIVAL]
+        error = (row["ci_high"] - row["difference"]) / stats.t.isf(0.025, 12)
+        # One-sided tests, corrected for 7 rivals and 3 horizons or only for these.
+        for side, cases in (("loss", 21), ("win", 3)):
+            for factor, clear in ((1.01, True), (0.99, False)):
+                statistic = factor * limits.loc[horizon, side] / error
+                assert (cases * stats.t.sf(statistic, 12) < 0.05) == clear
 
 
 def test_the_crash_is_compared_with_the_days_before_it(groups, crash):

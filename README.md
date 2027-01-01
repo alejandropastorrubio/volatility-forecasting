@@ -3,7 +3,7 @@
 [![Tests](https://github.com/alejandropastorrubio/volatility-forecasting/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/alejandropastorrubio/volatility-forecasting/actions/workflows/test.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**Can a small AI model predict how much a price will move better than the simple formulas used for decades? No sign of it, on Bitcoin or on 50 other assets.**
+**Can a small AI model predict how much a price will move better than the simple formulas used for decades? No sign that it beats the best of them, on Bitcoin or on 50 other assets.**
 
 How much a price moves is called volatility. Banks and funds forecast it every day to decide how much risk to take.
 
@@ -11,7 +11,7 @@ How much a price moves is called volatility. Banks and funds forecast it every d
 
 The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all seven formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call, and the first row decides.
 
-Too close to call is not a draw. One day ahead the transformer had larger errors than the best formula on 49 of the 50 assets. But most of that gap comes from 52 days, the crash of spring 2020, when it forecast far too little. One crash is not enough evidence to rule out luck. [The full story](docs/write-up-many-assets.md), and [the one of Bitcoin](docs/write-up.md), which came first and gave the same answer.
+Too close to call is not a draw. One day ahead the transformer had larger errors than the best formula on 49 of the 50 assets, and smaller ones than some of the others. The assets have their bad days together, so that is weaker evidence than it looks. Looking back, most of the gap comes from 52 days, the crash of spring 2020, when it forecast far too little. Without them the gap is smaller but does not go away. [The full story](docs/write-up-many-assets.md), and [the one of Bitcoin](docs/write-up.md), which came first and gave the same answer.
 
 You can [try it](#try-it) on simulated prices with one command. To compare any two models on Bitcoin, download the repository and open `web/index.html` in a browser.
 

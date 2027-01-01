@@ -17,15 +17,18 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
+from volforecast.dm import diebold_mariano
 from volforecast.many_assets import (
     DATA_NAMES,
     DATA_NOTES,
     EVERYTHING,
     INSIDE,
     SPLITS,
-    WORDS,
     Groups,
+    _ahead,
+    _table,
     challenge,
     losses_of,
     read_forecasts,
@@ -34,10 +37,19 @@ from volforecast.many_assets import (
 )
 from volforecast.panel import RIVALS, decide, mean_over_group, mean_over_groups
 from volforecast.types import HORIZONS
-from volforecast.verdict import CHALLENGER
+from volforecast.verdict import CHALLENGER, LEVEL
 
 CRASH = (pd.Timestamp("2020-02-15"), pd.Timestamp("2020-04-30"))
 """The days of the crash. Chosen after seeing where the gap is."""
+
+OTHER_CRASHES = (
+    ("2020-02-15", "2020-03-31"),
+    ("2020-02-15", "2020-05-31"),
+    ("2020-02-15", "2020-06-30"),
+    ("2020-01-14", "2020-04-30"),
+)
+"""Other limits for the same days, to see how much the choice matters. The last one
+starts 22 days of trading earlier, so that no forecast left in reaches the crash."""
 
 RIVAL = "har-log"
 """The classic model with the lowest error at every horizon of the main run."""
@@ -46,8 +58,10 @@ Tables = Mapping[str, Mapping[int, pd.DataFrame]]
 """What ``read_forecasts`` gives: a table per asset and horizon."""
 
 
-def in_crash(dates: pd.DatetimeIndex) -> pd.Series:
-    first, last = CRASH
+def in_crash(
+    dates: pd.DatetimeIndex, crash: tuple[pd.Timestamp, pd.Timestamp] | None = None
+) -> pd.Series:
+    first, last = crash or CRASH
     return pd.Series((dates >= first) & (dates <= last), index=dates)
 
 
@@ -85,7 +99,79 @@ def gaps(groups: Groups, tables: Tables) -> pd.DataFrame:
         row["share"] = row["crash"] * row["days_crash"] / (row["all"] * row["days_all"])
         rows[horizon] = row
     table = pd.DataFrame.from_dict(rows, orient="index")
-    return table.join(decide(outside_tests)["answer"])
+    return table.join(decide(outside_tests)[["answer", "lose_p_value_corrected"]])
+
+
+def other_limits(groups: Groups, tables: Tables) -> pd.DataFrame:
+    """What the rule says without the crash, for other first and last days of it."""
+    rows = []
+    for first, last in OTHER_CRASHES:
+        crash = pd.Timestamp(first), pd.Timestamp(last)
+        tests = {}
+        for horizon in HORIZONS:
+            losses = {}
+            for asset, of_asset in tables.items():
+                table = of_asset[horizon]
+                outside = ~in_crash(table.index, crash)
+                losses[asset] = losses_of(table, "qlike", outside)
+            daily = scopes_of(groups, losses)[EVERYTHING]
+            tests[horizon] = challenge(daily, horizon, RIVALS)
+        answers = decide(tests).assign(first=crash[0], last=crash[1])
+        rows.append(answers.rename_axis("horizon").reset_index())
+    return pd.concat(rows).set_index(["first", "last", "horizon"])
+
+
+def share_of_assets(groups: Groups, tables: Tables) -> pd.DataFrame:
+    """How much of the gap to ``RIVAL`` each asset holds, by horizon.
+
+    The gap is a mean over the groups of a mean over their assets, so an asset of a
+    small group weighs more. The shares add up to one. ``without`` is the gap when
+    the asset is left out of the averages, on the same days.
+    """
+    found = {}
+    for horizon in HORIZONS:
+        losses = losses_on(tables, horizon, None)
+        shared = scopes_of(groups, losses)[EVERYTHING].index
+        gap = {}
+        for asset, table in losses.items():
+            mean = table.loc[shared].mean().groupby(level="model").mean()
+            gap[asset] = mean[CHALLENGER] - mean[RIVAL]
+        gap = pd.Series(gap)
+        total = np.mean([gap[list(assets)].mean() for assets in groups.values()])
+        for assets in groups.values():
+            for asset in assets:
+                part = gap[asset] / len(assets) / len(groups)
+                rest = [
+                    gap[[name for name in others if name != asset]].mean()
+                    for others in groups.values()
+                ]
+                row = found.setdefault(asset, {})
+                row["share", horizon] = part / total
+                row["without", horizon] = np.mean(rest)
+    return pd.DataFrame.from_dict(found, orient="index")
+
+
+def smallest_clear_gap(groups: Groups, tables: Tables) -> pd.DataFrame:
+    """The gap to ``RIVAL`` that the rule would have called a loss or a win.
+
+    It takes the noise of the run as it is. A loss is for the first rival to pass
+    Holm's correction for the rivals and the horizons, and a win for a gap that
+    only has to pass the one for the horizons.
+    """
+    found = {}
+    for horizon in HORIZONS:
+        daily = scopes_of(groups, losses_on(tables, horizon, None))[EVERYTHING]
+        of_models = daily.T.groupby(level="model").mean().T
+        test = diebold_mariano(of_models[CHALLENGER], of_models[RIVAL], horizon)
+        found[horizon] = {
+            name: stats.t.isf(LEVEL / cases, test.degrees_of_freedom)
+            * test.standard_error
+            for name, cases in (
+                ("loss", len(RIVALS) * len(HORIZONS)),
+                ("win", len(HORIZONS)),
+            )
+        }
+    return pd.DataFrame(found).T
 
 
 def levels(groups: Groups, tables: Tables) -> pd.DataFrame:
@@ -152,7 +238,8 @@ def to_markdown(groups: Groups, tables: Tables, data: str, window: str) -> str:
         levels(groups, tables),
         by_year(groups, tables),
     )
-    first, last = (f"{day.day} {day:%B %Y}" for day in CRASH)
+    limits = smallest_clear_gap(groups, tables)
+    first, last = (_day(day) for day in CRASH)
     titles = ["", *(f"{h} day{'s' if h > 1 else ''}" for h in HORIZONS)]
     header = [f"| {' | '.join(titles)} |", "| --- " * len(titles) + "|"]
 
@@ -199,7 +286,58 @@ def to_markdown(groups: Groups, tables: Tables, data: str, window: str) -> str:
             ),
             line(
                 "What the rule would say without the crash",
-                [WORDS[row["answer"]] for _, row in gap.iterrows()],
+                [_verdict(row) for _, row in gap.iterrows()],
+            ),
+            "",
+            "The p-value is that of a loss, corrected as in the protocol. The answer "
+            "depends on which days count as the crash:",
+            "",
+            *_table(
+                ["Days left out", *(_ahead(h) for h in HORIZONS)],
+                [
+                    [
+                        f"{_day(first)} to {_day(last)}",
+                        *(_verdict(rows.loc[(first, last, h)]) for h in HORIZONS),
+                    ]
+                    for (first, last), rows in other_limits(groups, tables).groupby(
+                        level=["first", "last"], sort=False
+                    )
+                ],
+            ),
+            "",
+            "## Which assets hold the gap?",
+            "",
+            "The five with the largest share over all days at 1 day ahead. An asset of "
+            "a group of five weighs eight times one of 40. In brackets, the gap "
+            "without that asset.",
+            "",
+            *_table(
+                ["Asset", *(_ahead(h) for h in HORIZONS)],
+                [
+                    [
+                        asset,
+                        *(
+                            f"{row['share', h]:.0%} ({row['without', h]:+.4f})"
+                            for h in HORIZONS
+                        ),
+                    ]
+                    for asset, row in share_of_assets(groups, tables)
+                    .sort_values(("share", HORIZONS[0]), ascending=False)
+                    .head(5)
+                    .iterrows()
+                ],
+            ),
+            "",
+            "## What gap could the rule have seen?",
+            "",
+            "With the noise of these days, the smallest gap in QLIKE between the "
+            f"transformer and `{RIVAL}` that the rule calls a loss or a win at one "
+            "horizon, when no other test helps.",
+            "",
+            *header,
+            *(
+                line(name, [f"{value:.3f}" for value in limits[key]])
+                for name, key in (("A loss", "loss"), ("A win", "win"))
             ),
             "",
             "## How far off were the forecasts in the crash?",
@@ -241,6 +379,14 @@ def to_markdown(groups: Groups, tables: Tables, data: str, window: str) -> str:
             "",
         ]
     )
+
+
+def _day(day: pd.Timestamp) -> str:
+    return f"{day.day} {day:%B %Y}"
+
+
+def _verdict(row: pd.Series) -> str:
+    return f"{row['answer']} ({row['lose_p_value_corrected']:.3f})"
 
 
 def main(arguments: Sequence[str] | None = None) -> None:

@@ -17,7 +17,37 @@ QLIKE of the transformer minus that of `har-log`. The crash is from 15 February 
 | Share of the gap that the crash holds | 71% | 83% | 83% |
 | Outside the crash | +0.0090 | +0.0061 | +0.0062 |
 | Its 95% interval | +0.0052 to +0.0128 | +0.0021 to +0.0102 | +0.0009 to +0.0115 |
-| What the rule would say without the crash | the transformer loses | the transformer loses | the data cannot tell |
+| What the rule would say without the crash | loses (0.003) | loses (0.044) | cannot tell (0.093) |
+
+The p-value is that of a loss, corrected as in the protocol. The answer depends on which days count as the crash:
+
+| Days left out | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| 15 February 2020 to 31 March 2020 | cannot tell (0.911) | cannot tell (0.911) | cannot tell (0.911) |
+| 15 February 2020 to 31 May 2020 | loses (0.003) | loses (0.049) | cannot tell (0.090) |
+| 15 February 2020 to 30 June 2020 | loses (0.006) | cannot tell (0.073) | cannot tell (0.149) |
+| 14 January 2020 to 30 April 2020 | loses (0.003) | loses (0.024) | loses (0.024) |
+
+## Which assets hold the gap?
+
+The five with the largest share over all days at 1 day ahead. An asset of a group of five weighs eight times one of 40. In brackets, the gap without that asset.
+
+| Asset | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| CL | 39% (+0.0195) | 40% (+0.0228) | 48% (+0.0197) |
+| ES | 12% (+0.0297) | 9% (+0.0364) | 4% (+0.0397) |
+| GC | 3% (+0.0330) | 2% (+0.0398) | 1% (+0.0411) |
+| NG | 3% (+0.0332) | 2% (+0.0395) | 4% (+0.0396) |
+| BA | 3% (+0.0293) | 3% (+0.0351) | 3% (+0.0355) |
+
+## What gap could the rule have seen?
+
+With the noise of these days, the smallest gap in QLIKE between the transformer and `har-log` that the rule calls a loss or a win at one horizon, when no other test helps.
+
+|  | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| A loss | 0.072 | 0.102 | 0.099 |
+| A win | 0.050 | 0.071 | 0.069 |
 
 ## How far off were the forecasts in the crash?
 

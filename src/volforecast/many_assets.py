@@ -496,6 +496,8 @@ def to_markdown(
         "",
         *_count_assets(answers, groups),
         "",
+        *_count_signs(answers, found["assets"]),
+        "",
         *_without_each(answers, groups),
         "",
         "## Calm and turbulent days",
@@ -611,6 +613,22 @@ def _count_assets(answers: pd.DataFrame, groups: Groups) -> list[str]:
             cells.append(f"wins {counts[0]}, loses {counts[1]}")
         rows.append([f"{group} ({len(histories)})", *cells])
     return _table(["Group", *map(_ahead, HORIZONS)], rows)
+
+
+def _count_signs(answers: pd.DataFrame, assets: pd.DataFrame) -> list[str]:
+    """On how many assets the error is larger, whether or not it is clear."""
+    gaps = assets.set_index(["horizon", "rival"])["difference"].sort_index()
+    counts = []
+    for horizon in HORIZONS:
+        rival = answers.loc[(EVERYTHING, horizon), "best_rival"]
+        of_assets = gaps.loc[(horizon, rival)]
+        larger = (of_assets > 0).sum()
+        counts.append(f"{larger} of {len(of_assets)} at {_ahead(horizon)}")
+    return [
+        "Clear or not, the mean error of the transformer is larger than that of the "
+        f"lowest classic model on {', '.join(counts)}. Each asset uses all of its own "
+        "days here, not only the shared ones."
+    ]
 
 
 def _without_each(answers: pd.DataFrame, groups: Groups) -> list[str]:
