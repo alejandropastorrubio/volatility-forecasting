@@ -136,7 +136,7 @@ The transformer was trained again without each of its two inputs, on the days an
 
 **This section is exploratory.** Both ideas came after the answer above was known, on the same days, and neither changes it. Nothing here is corrected for the number of tests.
 
-1. **A transformer of another size.** Nine sizes were compared on the first 1,000 days only, before the first day that judges anything. The winner has one layer and a width of 32, with 10,915 parameters. The size used in the main results, two layers and a width of 16, came last of the nine.
+1. **A transformer of another size.** Nine sizes were compared on the first 1,000 days only, before the first day that judges anything. The winner has one layer and a width of 32, with 10,915 parameters. The size used in the main results, two layers and a width of 16, came last of the nine. The choice was close: the second size was behind by 0.002 in QLIKE.
 2. **The average of two forecasts,** that of the main transformer and that of HAR on logarithms, a regression that was not in the first comparison either.
 
 The table holds the QLIKE of each one minus that of HAR on logarithms, which had the lowest QLIKE of the six models in this run at 1 and 5 days. Above zero is worse. The p-value is in brackets.
@@ -151,12 +151,14 @@ The table holds the QLIKE of each one minus that of HAR on logarithms, which had
 - **On QLIKE, averaging did not improve on the regression alone.** The average does better than the transformer, by 0.038 (0.014) at 1 day and 0.032 (0.013) at 5, and cannot be told from the regression.
 - **On squared error it looks better.** There the average is ahead of the regression at every horizon, by 0.1% (0.939), 2.6% (0.130) and 7.0% (0.049). A few extreme days dominate that measure, and it does not decide here. It is a reason to look again on other data, not a result.
 
+HAR on logarithms also beats the usual HAR, by 0.070 (0.002), 0.073 (0.002) and 0.060 (0.007) in QLIKE. It is fitted by least squares on logarithms. So fitting on QLIKE is not the only way to the gain that the first part of this page describes.
+
 [The tables](../results/bitcoin/exploratory/results.md), and [the nine sizes](../results/bitcoin/exploratory/sizes.csv).
 
 ## Limits
 
 - **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. [The same race on 50 assets](write-up-many-assets.md) came later, with the same answer.
-- **One size of transformer, not tuned, in the main results.** The exploratory section tries nine sizes, up to 28,003 parameters, and none larger. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
+- **One size of transformer, not tuned, in the main results.** The exploratory section compares nine sizes on the first 1,000 days, up to 28,003 parameters, and runs the best one. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
 - **Two inputs.** All models see daily numbers only. A network that reads the intraday path directly is a different question.
 - **The measure is an estimate.** Realised variance from 5-minute returns is noisy and carries some noise of the trading itself. All models are judged by the same measure.
 - **The licence of the prices** is not fully clear, as [data sources](data-sources.md) explains, so the repository publishes no prices and no daily series.

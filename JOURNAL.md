@@ -47,6 +47,7 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 **Worth knowing next time.**
 
 - The container can restart when the session goes idle, even with work in the background. `many_assets` saves each file as it is ready and `--keep` goes on from there. `evaluate` and `sizes` do not.
+- The command that `evaluate` prints in `results.md` leaves `--out` away. For the ablations and the exploratory run, repeating it as printed would replace the main tables of Bitcoin. The commands in the write-up are right. To fix: print `--out` when it is inside `results/`.
 - A symbolic link to the data or the forecasts makes the two tests of `git check-ignore` fail. Copy the folder instead.
 
 **New dependency.** None.
