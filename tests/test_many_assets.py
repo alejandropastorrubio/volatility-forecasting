@@ -183,7 +183,7 @@ def test_the_report_says_what_the_tables_say(groups, found):
         rival = answers.loc[(EVERYTHING, horizon), "best_rival"]
         larger = sum(gap > 0 for gap in gaps.loc[(horizon, rival)])
         days = "1 day" if horizon == 1 else f"{horizon} days"
-        assert f"{larger} of 7 at {days}" in text
+        assert f"{larger} of 7 at {days} (`{rival}`)" in text
     for horizon in HORIZONS:
         words = many_assets.WORDS[answers.loc[(EVERYTHING, horizon), "answer"]]
         assert f"| {horizon} | {words} |" in text

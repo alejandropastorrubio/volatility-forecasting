@@ -332,7 +332,8 @@ def to_markdown(groups: Groups, tables: Tables, data: str, window: str) -> str:
             "",
             "With the noise of these days, the smallest gap in QLIKE between the "
             f"transformer and `{RIVAL}` that the rule calls a loss or a win at one "
-            "horizon, when no other test helps.",
+            "horizon, when no other test helps. A win also needs the other rivals "
+            "beaten.",
             "",
             *header,
             *(

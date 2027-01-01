@@ -55,7 +55,7 @@ The number of assets on which the transformer wins and loses by the same rule, w
 | futures (5) | wins 0, loses 0 | wins 0, loses 0 | wins 0, loses 0 |
 | forex (5) | wins 0, loses 0 | wins 0, loses 0 | wins 0, loses 0 |
 
-Clear or not, the mean error of the transformer is larger than that of the lowest classic model on 49 of 50 at 1 day, 47 of 50 at 5 days, 46 of 50 at 22 days. Each asset uses all of its own days here, not only the shared ones.
+Clear or not, this is on how many assets the mean error of the transformer is larger than that of the classic model with the lowest error over all groups, which is in brackets: 49 of 50 at 1 day (`har-log`), 47 of 50 at 5 days (`har-log`), 46 of 50 at 22 days (`har-log`). Each asset uses all of its own days here, not only the shared ones.
 
 Leaving out any one asset does not change the answer at any horizon.
 

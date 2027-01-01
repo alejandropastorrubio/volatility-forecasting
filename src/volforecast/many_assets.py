@@ -623,11 +623,12 @@ def _count_signs(answers: pd.DataFrame, assets: pd.DataFrame) -> list[str]:
         rival = answers.loc[(EVERYTHING, horizon), "best_rival"]
         of_assets = gaps.loc[(horizon, rival)]
         larger = (of_assets > 0).sum()
-        counts.append(f"{larger} of {len(of_assets)} at {_ahead(horizon)}")
+        counts.append(f"{larger} of {len(of_assets)} at {_ahead(horizon)} (`{rival}`)")
     return [
-        "Clear or not, the mean error of the transformer is larger than that of the "
-        f"lowest classic model on {', '.join(counts)}. Each asset uses all of its own "
-        "days here, not only the shared ones."
+        "Clear or not, this is on how many assets the mean error of the transformer "
+        "is larger than that of the classic model with the lowest error over all "
+        f"groups, which is in brackets: {', '.join(counts)}. Each asset uses all of "
+        "its own days here, not only the shared ones."
     ]
 
 

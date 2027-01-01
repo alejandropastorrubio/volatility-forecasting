@@ -98,7 +98,7 @@ def test_the_years_add_up_to_the_whole(groups, tables):
 def test_other_limits_leave_out_the_days_they_name(groups, tables, crash, monkeypatch):
     same, part = (crash[0], crash[-1]), (crash[0], crash[9])
     monkeypatch.setattr(many_hindsight, "OTHER_CRASHES", (same, part))
-    found = other_limits(groups, tables)
+    found = other_limits(groups, tables).sort_index()
     expected = gaps(groups, tables)["lose_p_value_corrected"]
     np.testing.assert_allclose(found.loc[same, "lose_p_value_corrected"], expected)
     # With thirty days of the crash left in, no rival is beaten.

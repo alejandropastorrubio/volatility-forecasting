@@ -42,7 +42,7 @@ The five with the largest share over all days at 1 day ahead. An asset of a grou
 
 ## What gap could the rule have seen?
 
-With the noise of these days, the smallest gap in QLIKE between the transformer and `har-log` that the rule calls a loss or a win at one horizon, when no other test helps.
+With the noise of these days, the smallest gap in QLIKE between the transformer and `har-log` that the rule calls a loss or a win at one horizon, when no other test helps. A win also needs the other rivals beaten.
 
 |  | 1 day | 5 days | 22 days |
 | --- | --- | --- | --- |

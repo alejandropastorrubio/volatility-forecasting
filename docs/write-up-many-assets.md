@@ -1,6 +1,6 @@
 # Does a small transformer forecast volatility better on 50 assets?
 
-**No sign that it beats the best of them.** By the rule fixed before the run, the data cannot tell the transformer from the best classic model at 1, 5 or 22 days ahead, neither over all the assets nor in any of the three groups. On average its error is larger than that of the best formula at every horizon. That formula is a regression with four parameters, fitted on logarithms.
+**No sign that it beats the best classic model.** By the rule fixed before the run, the data cannot tell the transformer from the best classic model at 1, 5 or 22 days ahead, neither over all the assets nor in any of the three groups. On average its error is larger than that of the best formula at every horizon. That formula is a regression with four parameters, fitted on logarithms.
 
 **Looking back after the result, most of that gap comes from one crash.** In the spring of 2020 the transformer forecast far too little, and those 52 days hold 71% to 83% of its gap to the best formula. Without them the gap is smaller and does not go away.
 
@@ -41,7 +41,7 @@ The networks have the same sizes as on Bitcoin: 399 parameters in the linear one
 
 **The rule.** At each horizon the transformer wins if it beats all seven classic models, and it loses if one of them beats it. Each claim has at most a 5% chance of being a mistake over the three horizons together. Otherwise the data cannot tell.
 
-**"Cannot tell" does not mean equal.** The rule was tried on simulated losses, where it finds a transformer that is better by 0.026 in QLIKE in 97.5% of the samples. Real losses turned out much noisier. Here only a gap of about 0.07 one day ahead, or 0.10 at 5 and 22 days, would have counted as a loss against a single rival, and one of 0.05 or 0.07 as a win. [The page of hindsight](../results/volare/expanding/hindsight.md) has these limits.
+**"Cannot tell" does not mean equal.** The rule was tried on simulated losses, where it finds a transformer that is better by 0.026 in QLIKE in 97.5% of the samples. Real losses turned out much noisier. Here only a gap to HAR on logarithms of about 0.07 one day ahead, or 0.10 at 5 and 22 days, would have counted as a loss on its own. A win would have needed about 0.05 and 0.07 over that model, and the other six beaten too. [The page of hindsight](../results/volare/expanding/hindsight.md) has these limits.
 
 QLIKE is the measure of error. It is lowest on average when the forecast is the true expected variance. Lower is better.
 
