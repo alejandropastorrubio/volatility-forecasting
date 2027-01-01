@@ -32,7 +32,7 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 
 **What went wrong, or against what was expected.**
 
-- **The rule could see less than the simulation suggested.** Real losses are much noisier. Here only a gap of about 0.07 at 1 day, or 0.10 at 5 and 22, would have counted as a loss against a single rival. The rule stays as it is for this data. A new one would be a choice made after seeing the result.
+- **The rule could see less than the simulation suggested.** Real losses are much noisier. Here only a gap to HAR on logarithms of about 0.07 at 1 day, or 0.10 at 5 and 22, would have counted as a loss on its own. The rule stays as it is for this data. A new one would be a choice made after seeing the result.
 - **The first text about the result was too kind to the transformer.** It said that most of the gap is one crash, and not that the gap survives without it. The checker agreed with every number and sent the words back.
 - A limit on the use of the account stopped a worker in the middle. `volforecast.sizes` writes its table only at the end, so a search that had done 42 of 45 fits had to start again.
 
@@ -45,7 +45,7 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 
 **Not verified.** Why the transformer forecast so little in the crash. Nobody trained a network on a single asset of the 50, so nothing here says what learning from many assets did for the networks.
 
-**Next.** V29, two ideas on Bitcoin, has its code checked and its runs going. The roadmap has nothing else that is ready, so it needs new items. Three candidates, none started:
+**Next.** V29, two ideas on Bitcoin, has its code checked and waits for its runs. The roadmap has nothing else that is ready, so it needs new items. Three candidates, none started:
 
 1. What a network does beyond the range it has learned from. The crash points there, and the linear network did not have the problem.
 2. A test with more power on 50 assets, chosen on simulated losses as noisy as the real ones and used on days that no run has seen.
