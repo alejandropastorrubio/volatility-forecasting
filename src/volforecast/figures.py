@@ -2,16 +2,20 @@
 
     uv run python -m volforecast.figures
 
-writes four files to ``docs/images``:
+writes six files to ``docs/images``:
 
 - ``answer.png``: the answer at each horizon in each run, by the rule of the
   protocol, from the tables in ``results/bitcoin``.
+- ``answer-on-50-assets.png``: the answer at each horizon on 50 assets and in each
+  group, from the tables in ``results/volare/expanding``.
+- ``error-on-each-asset.png``: the gap to the best formula on each of the 50
+  assets, and the average with its interval, from the same tables.
 - ``transformer-against-others.png``: the transformer against every other model
-  in the main run, from the same tables.
+  in the main run on Bitcoin.
 - ``what-a-forecast-is.png``: two forecasts on simulated prices.
 - ``how-the-race-works.png``: the first rounds of the walk-forward splits.
 
-The first two repeat the kind of data their tables hold, so simulated results
+The first four repeat the kind of data their tables hold, so simulated results
 cannot pass for real ones. None of them shows a daily series of real prices.
 """
 
@@ -111,6 +115,83 @@ def draw_many_assets(answers: pd.DataFrame) -> Figure:
         f"A transformer against {len(RIVALS)} simple formulas on 50 assets. {source}",
         rows,
     )
+
+
+def draw_each_asset(
+    assets: pd.DataFrame, tests: pd.DataFrame, rival: str, name: str
+) -> Figure:
+    """The gap to one formula on every asset, and the average with its interval.
+
+    ``assets`` and ``tests`` are the ``assets.csv`` and ``tests.csv`` of a run of
+    ``many_assets``, and ``name`` is how the title calls the rival. Right of zero,
+    the formula has the smaller error.
+    """
+    (data,) = tests["data"].unique()
+    source = {"simulated": "Simulated data", "volare": "VOLARE data"}[data]
+    chosen = assets[assets["rival"] == rival].set_index("horizon")["difference"]
+    deciding = tests[
+        (tests["scope"] == EVERYTHING)
+        & (tests["rival"] == rival)
+        & (tests["loss"] == "qlike")
+        & (tests["period"] == "all")
+    ].set_index("horizon")
+    first = chosen.loc[[HORIZONS[0]]]
+    figure = Figure(figsize=(WIDTH + 2 * MARGIN, 5.2))
+    _headline(
+        figure,
+        f"The AI model had larger errors on {(first > 0).sum()} of {len(first)} assets",
+        f"Against the best formula, {name}, {_days(HORIZONS[0])} ahead. {source}",
+    )
+    axes = figure.add_axes((0.15, 0.2, 0.82, 0.62))
+    for row, horizon in enumerate(HORIZONS):
+        gaps = np.sort(chosen.loc[horizon].to_numpy())
+        colors = np.where(gaps > 0, FORMULA, NETWORK)
+        ring = {"edgecolor": "white", "linewidth": 0.8}
+        axes.scatter(gaps, row + _pile(gaps), s=42, c=colors, zorder=3, **ring)
+        mean = deciding.loc[horizon]
+        axes.plot([mean["ci_low"], mean["ci_high"]], [row + 0.3] * 2, color=INK, lw=2)
+        axes.plot(mean["difference"], row + 0.3, "D", color=INK, markersize=8)
+    axes.set_ylim(len(HORIZONS) - 0.5, -0.72)
+    axes.set_yticks(
+        range(len(HORIZONS)), [f"{_days(h)}\nahead" for h in HORIZONS], fontsize=12
+    )
+    axes.axvline(0, color=FAINT, linewidth=1, zorder=1)
+    axes.grid(axis="x", color=HAIRLINE, linewidth=0.8)
+    axes.set_axisbelow(True)
+    axes.xaxis.set_major_locator(MaxNLocator(nbins=5))
+    axes.tick_params(length=0, labelsize=11, colors=FAINT)
+    axes.tick_params(axis="y", labelsize=12, colors=INK)
+    axes.spines[:].set_visible(False)
+    axes.set_xlabel(
+        "Error of the AI model minus that of the formula (QLIKE)",
+        color=FAINT,
+        fontsize=11,
+    )
+    text = {"fontsize": 11.5, "color": INK, "va": "center"}
+    key = figure.add_axes((0.02, 0, 0.96, 0.075))
+    key.set_xlim(0, 7)
+    key.set_ylim(0, 1)
+    key.axis("off")
+    for x, color, words in (
+        (0.1, FORMULA, "Formula better"),
+        (1.8, NETWORK, "AI model better"),
+    ):
+        key.scatter(x, 0.5, s=42, c=color)
+        key.text(x + 0.14, 0.5, words, **text)
+    key.plot([3.6, 4.0], [0.5, 0.5], color=INK, lw=2)
+    key.plot(3.8, 0.5, "D", color=INK, markersize=8)
+    key.text(4.12, 0.5, "Average of the groups, 95% interval", **text)
+    return figure
+
+
+def _pile(values: np.ndarray, width: float = 0.004, step: float = 0.08) -> np.ndarray:
+    """Move sorted dots that are closer than ``width`` up, so that none is hidden."""
+    heights = np.zeros(len(values))
+    for place, value in enumerate(values):
+        near = np.abs(values[:place] - value) < width
+        taken = set(np.round(heights[:place][near] / step).astype(int))
+        heights[place] = -step * next(n for n in range(99) if -n not in taken)
+    return heights
 
 
 def _draw_cells(
@@ -412,12 +493,27 @@ def main(arguments: Sequence[str] | None = None) -> None:
         default=Path("results/bitcoin"),
         help="folder with the tables of the four runs",
     )
+    parser.add_argument(
+        "--many-assets",
+        type=Path,
+        default=Path("results/volare/expanding"),
+        help="folder with the tables of the main run on many assets",
+    )
     parser.add_argument("--out", type=Path, default=Path("docs/images"), help="folder")
     options = parser.parse_args(arguments)
     runs = {name: pd.read_csv(options.results / name / "pairs.csv") for name in RUNS}
     (asset,) = runs["expanding"]["asset"].unique()
     figures = {
         "answer": draw_answer(runs),
+        "answer-on-50-assets": draw_many_assets(
+            pd.read_csv(options.many_assets / "answers.csv")
+        ),
+        "error-on-each-asset": draw_each_asset(
+            pd.read_csv(options.many_assets / "assets.csv"),
+            pd.read_csv(options.many_assets / "tests.csv"),
+            rival="har-log",
+            name="HAR on logarithms",
+        ),
         "transformer-against-others": draw_rivals(runs["expanding"], asset),
         "what-a-forecast-is": draw_forecast(),
         "how-the-race-works": draw_race(),

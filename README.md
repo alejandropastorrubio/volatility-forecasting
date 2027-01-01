@@ -3,15 +3,17 @@
 [![Tests](https://github.com/alejandropastorrubio/volatility-forecasting/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/alejandropastorrubio/volatility-forecasting/actions/workflows/test.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**Can a small AI model predict how much a price will move better than the simple formulas used for decades? On Bitcoin, no sign of it so far.**
+**Can a small AI model predict how much a price will move better than the simple formulas used for decades? No sign of it, on Bitcoin or on 50 other assets.**
 
 How much a price moves is called volatility. Banks and funds forecast it every day to decide how much risk to take.
 
-![Four runs at 1, 5 and 22 days ahead. The AI model wins 0 of the 12 comparisons, 8 are too close to call, and a formula wins 4: at 1 and 5 days ahead in two of the three checks. In the main run all three are too close to call.](docs/images/answer.png)
+![The AI model wins at 0 of 3 horizons. All 50 assets together, 40 stocks, 5 futures and 5 exchange rates, each at 1, 5 and 22 days ahead: all 12 cells are too close to call.](docs/images/answer-on-50-assets.png)
 
-The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all five formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call. The main run decides, and the checks repeat it with other training days. The next step is the same race on 50 more assets, and [its rules](docs/protocol-many-assets.md) are fixed already. [The full story](docs/write-up.md).
+The AI model is a transformer, the design behind chatbots, in a very small version. It wins if it clearly beats all seven formulas. A formula wins if it clearly beats the transformer. Anything else is too close to call, and the first row decides.
 
-You can [try it](#try-it) on simulated prices with one command. To compare any two models, download the repository and open `web/index.html` in a browser.
+Too close to call is not a draw. One day ahead the transformer had larger errors than the best formula on 49 of the 50 assets. But most of that gap comes from 52 days, the crash of spring 2020, when it forecast far too little. One crash is not enough evidence to rule out luck. [The full story](docs/write-up-many-assets.md), and [the one of Bitcoin](docs/write-up.md), which came first and gave the same answer.
+
+You can [try it](#try-it) on simulated prices with one command. To compare any two models on Bitcoin, download the repository and open `web/index.html` in a browser.
 
 ## What is being predicted
 
@@ -25,15 +27,17 @@ That is easier to predict than the direction, because calm days tend to follow c
 
 ![Four rounds. In each one a model learns from all past days, 1,000 in the first round, and forecasts the next 66. Then the next round starts 66 days later.](docs/images/how-the-race-works.png)
 
-Simple formulas already forecast volatility well. It is often claimed that neural networks do it better, but three mistakes make that easy to claim by accident. The rules here, [written down](docs/protocol.md) before any result on real prices, are made to avoid them:
+The drawing is to scale for Bitcoin. On the 50 assets a round lasts 252 days, about a year of trading.
+
+Simple formulas already forecast volatility well. It is often claimed that neural networks do it better, but three mistakes make that easy to claim by accident. The rules, written down before any result for [Bitcoin](docs/protocol.md) and for [the 50 assets](docs/protocol-many-assets.md), are made to avoid them:
 
 - **Seeing the future.** Each forecast uses only the days before it. A test changes every later price and checks that the forecast stays the same.
-- **Weak rivals.** The formulas get the same data as the networks. One of them is also trained on the same measure of error, so that the networks have no unfair advantage.
+- **Weak rivals.** The formulas get the same data as the networks. One is trained on the same measure of error, and another learns from many assets at once, so that the networks have no unfair advantage.
 - **Calling luck a win.** Statistical tests decide whether a gap is real. If the transformer loses, that gets published too.
 
 | Side | Models |
 |---|---|
-| Classic formulas | EWMA (recent days count more), HAR-RV (averages of the last day, week and month) and GARCH(1,1), with a second version of the last two |
+| Classic formulas | EWMA (recent days count more), HAR-RV (averages of the last day, week and month) and GARCH(1,1), with more versions of the last two |
 | Neural networks | a small transformer, and two simpler ones to compare it with: a linear network and an LSTM |
 
 ## Try it
@@ -51,21 +55,19 @@ uv run python -m volforecast.evaluate --data bitcoin --out results/bitcoin/formu
 
 Results on simulated prices only show that the code works. They say nothing about real markets.
 
-The neural networks need PyTorch, about 3 GB on Linux. The [write-up](docs/write-up.md#run-it-again) has the commands that repeat the published results, in about two hours on four cores.
+The neural networks need PyTorch, about 3 GB on Linux. Each write-up ends with the commands that repeat its results, in about two hours on four cores.
 
 ## Data
 
-One-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that. This repository holds the download script and no prices.
+- **50 assets:** 40 US stocks, five futures and five exchange rates from [VOLARE](https://volare.unime.it/) (Cipollini and others, 2026, [paper](https://doi.org/10.48550/arXiv.2602.19732)). Its terms allow research with a citation and say nothing about sharing. `uv run python -m volforecast.volare` downloads them with a free account.
+- **Bitcoin:** one-minute BTC/USD prices from the Bitstamp exchange, published in [ff137/bitstamp-btcusd-minute-data](https://github.com/ff137/bitstamp-btcusd-minute-data) under CC BY-SA 4.0 up to 7 January 2025 (from "Zielak (mczielinski), Bitcoin Historical Data, Kaggle") and CC BY 4.0 after that.
 
-Next come 40 US shares, five futures and five exchange rates from [VOLARE](https://volare.unime.it/) (Cipollini and others, 2026, [paper](https://doi.org/10.48550/arXiv.2602.19732)). `uv run python -m volforecast.volare` downloads and checks them, with a free account. No model has run on them yet. Its terms allow research with a citation and say nothing about sharing, so the data are not here.
-
-[Why these sources, and what is odd in them](docs/data-sources.md).
+This repository holds the scripts that download them, and no prices. [Why these sources, and what is odd in them](docs/data-sources.md).
 
 ## Learn more
 
-- [The write-up](docs/write-up.md): question, data, method, results and limits
-- [Every table](results/bitcoin)
-- [The rules of the comparison](docs/protocol.md), written before any result on real prices
+- The write-ups, with question, data, method, results and limits: [50 assets](docs/write-up-many-assets.md) and [Bitcoin](docs/write-up.md)
+- Every table: [50 assets](results/volare) and [Bitcoin](results/bitcoin)
 - [What comes next](ROADMAP.md) and [what was done each day](JOURNAL.md)
 
 The code is under the [MIT licence](LICENSE). It does not cover the prices, which keep their own licence and are not in this repository.

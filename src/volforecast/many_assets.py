@@ -413,6 +413,8 @@ DATA_NOTES = {
 }
 """What a reader must know about each kind of data, with its attribution."""
 
+DATA_NAMES = {"simulated": "simulated", "volare": "VOLARE"}
+
 WORDS = {
     "wins": "the transformer wins",
     "loses": "the transformer loses",
@@ -429,7 +431,9 @@ def to_markdown(
     everything = tests[tests["scope"] == EVERYTHING]
     main_tests = _pick(everything, "qlike", "all")
     lines = [
-        f"# {data.capitalize()} data, {window} window",
+        f"# Results on 50 assets, {DATA_NAMES[data]} data, {window} window"
+        if data == "volare"
+        else f"# Results on {DATA_NAMES[data]} data, {window} window",
         "",
         DATA_NOTES[data],
         "",

@@ -9,11 +9,14 @@ from volforecast.evaluate import simulated_histories
 from volforecast.figures import (
     ANSWERS,
     FORECAST,
+    FORMULA,
     MARGIN,
+    NETWORK,
     NEUTRAL,
     RUNS,
     WIDTH,
     draw_answer,
+    draw_each_asset,
     draw_forecast,
     draw_many_assets,
     draw_race,
@@ -207,6 +210,57 @@ def test_the_many_assets_show_their_table_and_the_first_row_decides():
     assert any("Simulated data" in text for text in words)
 
 
+def test_each_asset_is_a_dot_at_its_own_gap():
+    gaps = {1: [0.01, 0.011, -0.02], 5: [0.03, 0.04, 0.05], 22: [-0.01, 0.0201, 0.02]}
+    assets = pd.DataFrame(
+        [
+            {"rival": rival, "horizon": horizon, "difference": sign * gap}
+            for horizon, of_assets in gaps.items()
+            for gap in of_assets
+            for rival, sign in (("har-log", 1), ("har", -5))
+        ]
+    )
+    one = {"data": "simulated", "loss": "qlike", "period": "all", "rival": "har-log"}
+    tests = pd.DataFrame(
+        [
+            one | {"scope": scope, "horizon": horizon, "difference": centre}
+            for horizon in HORIZONS
+            for scope, centre in (("all groups", horizon / 100), ("stocks", 9))
+        ]
+    )
+    tests = tests.assign(ci_low=tests.difference - 0.1, ci_high=tests.difference + 0.2)
+    figure = draw_each_asset(assets, tests, "har-log", "HAR on logarithms")
+    axes = figure.axes[0]
+    for row, horizon in enumerate(HORIZONS):
+        dots = axes.collections[row]
+        x, y = dots.get_offsets().T
+        assert list(x) == sorted(gaps[horizon])
+        colors = [to_hex(color) for color in dots.get_facecolors()]
+        assert colors == [NETWORK if gap < 0 else FORMULA for gap in x]
+        # No dot hides another, and none leaves the picture.
+        assert len(set(zip(x, y, strict=True))) == len(x)
+        assert (y > axes.get_ylim()[1]).all() and (y <= row).all()
+        interval, mark = axes.lines[2 * row : 2 * row + 2]
+        centre = horizon / 100
+        assert list(interval.get_xdata()) == [centre - 0.1, centre + 0.2]
+        assert list(mark.get_xdata()) == [centre]
+    words = texts(figure)
+    assert "The AI model had larger errors on 2 of 3 assets" in words
+    assert any("Simulated data" in text for text in words)
+
+
+def test_the_published_dots_stay_inside_the_picture():
+    folder = PUBLISHED.parent / "volare" / "expanding"
+    assets, tests = (
+        pd.read_csv(folder / f"{name}.csv") for name in ("assets", "tests")
+    )
+    axes = draw_each_asset(assets, tests, "har-log", "HAR on logarithms").axes[0]
+    for dots in axes.collections[: len(HORIZONS)]:
+        x, y = dots.get_offsets().T
+        assert len(x) == 50
+        assert (y > axes.get_ylim()[1] + 0.05).all() and (x < axes.get_xlim()[1]).all()
+
+
 def test_the_band_matches_a_worked_example():
     # A daily variance of 0.0001 is a deviation of 1% a day, so 2% after one day,
     # and 4% after four, because the deviation grows with the square root of time.
@@ -295,5 +349,5 @@ def test_command_writes_every_picture(tmp_path):
     main(["--results", str(PUBLISHED), "--out", str(tmp_path / "new")])
     written = {path.name for path in (tmp_path / "new").iterdir()}
     committed = {path.name for path in (PUBLISHED.parents[1] / "docs/images").iterdir()}
-    assert len(written) == 4 and written <= committed
+    assert len(written) == 6 and written <= committed
     assert all(path.stat().st_size > 10_000 for path in (tmp_path / "new").iterdir())
