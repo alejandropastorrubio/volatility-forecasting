@@ -109,7 +109,7 @@ One asset cannot answer the research question. These items follow the decisions 
 - [x] **V25. One network for many assets.** Train the networks on all the assets of a group at once, each asset on its own scale. More data is where a transformer should gain.
   Needs: V13 and V24. Files: `src/volforecast/models/pooled.py`, `src/volforecast/walkforward.py`, tests.
   Done when: on simulated assets a leak test passes, for the days and between assets, and the time of a refit is within the budget of V24.
-- [ ] **V26. Results on 50 assets.**
+- [x] **V26. Results on 50 assets.**
   Needs: V21 with the real files, V23, V24 and V25. Files: `results/volare/`.
   Done when: the runs of the protocol are published with their commands, and the answer follows its rule, whatever it is.
 - [ ] **V29. Two ideas on Bitcoin, as exploration.** A transformer with its size chosen on the first 1,000 days only, and the plain average of the forecasts of the transformer and `har-log`.
