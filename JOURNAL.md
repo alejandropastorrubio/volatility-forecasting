@@ -32,6 +32,8 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 - **With fewer days to learn from it falls behind everything.** In the check it has the largest average error of the ten models at every horizon, and its lead over GARCH is gone.
 - Learning from many assets did not help HAR on average. The linear network and the LSTM both have lower errors than the transformer, and neither gap is clear.
 
+**Merges.** Worker 1 merged pull request 9, with the protocol, on 30 December, and 10, with the answer, on 1 January, each once CI had passed on its last commit. It merges the one with V29 in the same way, so if this text is on `main`, that is what happened.
+
 **Two ideas on Bitcoin, as exploration (V29).** They came after the first answer and do not change it. The p-values are not corrected.
 
 - Nine sizes of transformer were compared on the first 1,000 days. One layer of width 32 won, and the size of the main results came last. On the days that judge, the chosen size has a lower error than the main one, by 0.018 (0.033) at 1 day, and is still behind HAR on logarithms by 0.029 (0.108).
