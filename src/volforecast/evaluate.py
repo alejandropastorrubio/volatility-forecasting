@@ -86,7 +86,7 @@ FEWER_INPUTS = {
 }
 """What the ablations read of each day. Every other network reads all inputs."""
 
-TUNED_SIZE = {"width": 16, "n_layers": 2}
+TUNED_SIZE = {"width": 32, "n_layers": 1}
 """The size that ``volforecast.sizes`` chose on the first 1,000 days of Bitcoin.
 Every other transformer has the default size, which was set on simulated prices."""
 

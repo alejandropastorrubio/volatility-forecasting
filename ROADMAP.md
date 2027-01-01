@@ -112,7 +112,7 @@ One asset cannot answer the research question. These items follow the decisions 
 - [x] **V26. Results on 50 assets.**
   Needs: V21 with the real files, V23, V24 and V25. Files: `results/volare/`.
   Done when: the runs of the protocol are published with their commands, and the answer follows its rule, whatever it is.
-- [ ] **V29. Two ideas on Bitcoin, as exploration.** A transformer with its size chosen on the first 1,000 days only, and the plain average of the forecasts of the transformer and `har-log`.
+- [x] **V29. Two ideas on Bitcoin, as exploration.** A transformer with its size chosen on the first 1,000 days only, and the plain average of the forecasts of the transformer and `har-log`.
   Needs: V23. Files: `src/volforecast/evaluate.py`, `results/bitcoin/exploratory/`, `docs/write-up.md`.
   Done when: both are in a table of their own that says they were thought of after the first answer, and the first answer does not change.
 

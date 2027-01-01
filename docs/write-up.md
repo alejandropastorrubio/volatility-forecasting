@@ -132,10 +132,30 @@ The transformer was trained again without each of its two inputs, on the days an
 
 **The return adds nothing that can be seen here.** In shares, volatility tends to rise more after a fall than after a rise. A model that reads the sign of the return could use that. For Bitcoin, on these days, this transformer shows no gain from it. The return is divided by the square root of the day's variance, so it carries the direction of the move and not its size.
 
+## Two ideas after the first answer
+
+**This section is exploratory.** Both ideas came after the answer above was known, on the same days, and neither changes it. Nothing here is corrected for the number of tests.
+
+1. **A transformer of another size.** Nine sizes were compared on the first 1,000 days only, before the first day that judges anything. The winner has one layer and a width of 32, with 10,915 parameters. The size used in the main results, two layers and a width of 16, came last of the nine.
+2. **The average of two forecasts,** that of the main transformer and that of HAR on logarithms, a regression that was not in the first comparison either.
+
+The table holds the QLIKE of each one minus that of HAR on logarithms, which had the lowest error of the six models in this run at 1 and 5 days. Above zero is worse. The p-value is in brackets.
+
+| | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| Transformer, as in the main results | +0.047 (0.059) | +0.034 (0.069) | +0.024 (0.218) |
+| Transformer, size chosen on the first days | +0.029 (0.108) | +0.023 (0.124) | +0.013 (0.403) |
+| Average of the main transformer and HAR on logarithms | +0.009 (0.403) | +0.002 (0.741) | -0.002 (0.779) |
+
+- **The size helps a little.** The chosen one has a lower error than the main one at every horizon, by 0.018 (0.033), 0.011 (0.094) and 0.011 (0.384). It is still behind the regression on average.
+- **The average is no better than its better half.** It beats the transformer at 1 and 5 days, by 0.038 (0.014) and 0.032 (0.013). Against the regression alone nothing can be told. So on these days the transformer does not seem to add much that the regression lacks.
+
+[The tables](../results/bitcoin/exploratory/results.md), and [the nine sizes](../results/bitcoin/exploratory/sizes.csv).
+
 ## Limits
 
 - **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. [The same race on 50 assets](write-up-many-assets.md) came later, with the same answer.
-- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
+- **One size of transformer, not tuned, in the main results.** The exploratory section tries nine sizes, up to 28,003 parameters, and none larger. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
 - **Two inputs.** All models see daily numbers only. A network that reads the intraday path directly is a different question.
 - **The measure is an estimate.** Realised variance from 5-minute returns is noisy and carries some noise of the trading itself. All models are judged by the same measure.
 - **The licence of the prices** is not fully clear, as [data sources](data-sources.md) explains, so the repository publishes no prices and no daily series.
@@ -165,6 +185,12 @@ uv run --group neural python -m volforecast.evaluate --data bitcoin --window exp
   --network-seeds 5 --baseline transformer --out results/bitcoin/ablations \
   --models transformer transformer-no-return transformer-no-variance
 uv run python -m volforecast.verdict results/bitcoin/ablations/pairs.csv --ablations
+
+# The two ideas after the first answer: about an hour
+uv run --group neural python -m volforecast.sizes --data bitcoin
+uv run --group neural python -m volforecast.evaluate --data bitcoin --window expanding \
+  --network-seeds 5 --baseline har-log --out results/bitcoin/exploratory \
+  --models har har-qlike har-log transformer transformer-tuned transformer+har-log
 
 # The figure and the pictures of the README, and the questions asked in hindsight
 uv run python -m volforecast.figures

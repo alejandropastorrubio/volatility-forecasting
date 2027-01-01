@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -55,3 +57,12 @@ def test_the_best_size_is_first_and_each_size_is_its_own(histories, quick):
     parameters = table.set_index(["width", "layers"])["parameters"]
     # The second is the size of the main results, as the write-up says.
     assert parameters.to_dict() == {(8, 1): 1195, (16, 2): 5635}
+
+
+def test_the_tuned_transformer_has_the_size_that_won():
+    folder = Path(__file__).parents[1] / "results" / "bitcoin" / "exploratory"
+    table = pd.read_csv(folder / "sizes.csv")
+    assert set(zip(table["width"], table["layers"], strict=True)) == set(sizes.SIZES)
+    assert (table["last_day"] == "2019-09-27").all() and (table["seeds"] == 5).all()
+    best = table.loc[table["qlike"].idxmin()]
+    assert evaluate.TUNED_SIZE == {"width": best["width"], "n_layers": best["layers"]}
