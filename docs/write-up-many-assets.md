@@ -4,6 +4,8 @@
 
 **Looking back after the result, most of that gap comes from one crash.** In the spring of 2020 the transformer forecast far too little, and those 52 days hold 71% to 83% of its gap to the best formula. Without them the gap is smaller and does not go away.
 
+**The check gives the same answer.** When every model learns from the last 1,000 days only, the transformer falls further behind, and the data still cannot tell.
+
 ## The question
 
 On [Bitcoin](write-up.md) the data could not tell a small transformer from the best simple formula. One asset is little for a network to learn from, and one market says nothing about others. Here the same transformer learns from many assets at once, and the race runs on 40 stocks, five futures and five exchange rates.
@@ -76,9 +78,22 @@ The table holds the QLIKE of the transformer minus that of each rival, over the 
 
 [Every table](../results/volare/expanding/results.md) has the rest, squared error included.
 
+### The check: learning from the last 1,000 days
+
+The protocol asks for a second run in which every model forgets what is older than 1,000 days. By the same rule the data cannot tell at any horizon, over all assets or in any group.
+
+| | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| Gap to HAR on logarithms | +0.078 (0.107) | +0.074 (0.140) | +0.059 (0.130) |
+| Assets with a larger error than the best classic model | 50 of 50 | 49 of 50 | 50 of 50 |
+
+The transformer has the largest average error of the ten models at every horizon. From the main run to this one its error grows by 0.050, 0.042 and 0.042, and that of HAR on logarithms by 0.002, 0.004 and 0.020. So losing old data hurt the transformer more. No rule covers that comparison and it was not tested.
+
+[Every table of the check](../results/volare/rolling/results.md).
+
 ### Looking back: where the gap comes from
 
-All of this section was [asked after seeing the result](../results/volare/expanding/hindsight.md). It explains and decides nothing.
+All of this section is about the main run and was [asked after seeing the result](../results/volare/expanding/hindsight.md). It explains and decides nothing.
 
 **One crash.** From 15 February to 30 April 2020:
 
@@ -102,7 +117,6 @@ Without those days the gap is smaller and the noise much smaller. The rule would
 - **One size of transformer, not tuned.** A larger one might use the extra data better.
 - **One fit a year.** In practice a formula can be fitted every day for free. On Bitcoin every model was fitted every 66 days.
 - **Two inputs.** All models see daily numbers only, and no model sees the other assets when it forecasts one.
-- **The check is pending.** The protocol asks for a second run in which every model learns from the last 1,000 days only. It has not finished.
 - **Short sessions stay in.** On 11 days the variance is under 5% of the usual one, mostly on holidays. Every model sees the same days.
 
 ## Run it again
@@ -115,6 +129,9 @@ uv run python -m volforecast.volare
 
 # The main run: an hour and forty minutes on four cores
 uv run --group neural python -m volforecast.many_assets --data volare --window expanding
+
+# The check: about an hour
+uv run --group neural python -m volforecast.many_assets --data volare --window rolling
 
 # The questions asked in hindsight, and the pictures
 uv run --group neural python -m volforecast.many_hindsight results/volare/expanding
