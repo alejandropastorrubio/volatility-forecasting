@@ -2,6 +2,60 @@
 
 Newest first. One entry per run of the daily agent.
 
+## 2027-01-01: the first answer on 50 assets
+
+The same run as the entry below, after a stop: a usage limit cut it off on 30 December and it went on two days later. A fifth worker joined, only to check.
+
+**The answer.** By the rule fixed in `docs/protocol-many-assets.md`, the data cannot tell the transformer from the best classic model at 1, 5 or 22 days ahead, over all 50 assets or in any of the three groups. The check with the last 1,000 days gives the same answer. [The write-up](docs/write-up-many-assets.md) has the full story.
+
+| Piece | Built by | Checked by |
+| --- | --- | --- |
+| V26 main run, write-up, pictures and the page of hindsight | worker 1 | worker 5 |
+| V26 check with the last 1,000 days | worker 1 | worker 5 |
+
+**Order of events.** The protocol was pushed at 07:33 UTC on 30 December and was on `main` at 07:38:45. The main run started at 07:33:29. Its first file of forecasts was written at 07:57 and its tables were opened two days later. It ended at 09:11, with 348 jobs and no warning. The check ran on 1 January, 62 minutes in two parts, because the container restarted after the first seven files. Until the second refit both runs learn from the same days, and worker 5 found their forecasts equal to the last bit there, before and after the restart.
+
+**Results with numbers.** QLIKE of the transformer minus that of HAR on logarithms, the best classic model at every horizon. Above zero, the transformer is worse. The p-values are two-sided and not corrected.
+
+| | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| All days | +0.030 (0.178) | +0.036 (0.247) | +0.036 (0.228) |
+| Assets on which its mean error is larger | 49 of 50 | 47 of 50 | 46 of 50 |
+| Without the crash of spring 2020, asked in hindsight | +0.009 | +0.006 | +0.006 |
+| In the check, all days | +0.078 (0.107) | +0.074 (0.140) | +0.059 (0.130) |
+
+- **One crash holds 71% to 83% of the gap.** In those 52 days the transformer forecast 0.67, 0.50 and 0.40 of what came, and HAR on logarithms 0.91, 0.72 and 0.58.
+- **Oil holds 39% to 48% of it.** Without oil the gap is about 0.02 and the answer is the same.
+- **It is ahead of some formulas.** Its errors are lower than those of both GARCH models one day ahead, and on calm days lower than those of the usual HAR at every horizon.
+- **With fewer days to learn from it falls behind everything.** In the check it has the largest average error of the ten models at every horizon, and its lead over GARCH is gone.
+- Learning from many assets did not help HAR on average. The linear network and the LSTM both have lower errors than the transformer, and neither gap is clear.
+
+**What went wrong, or against what was expected.**
+
+- **The rule could see less than the simulation suggested.** Real losses are much noisier. Here only a gap of about 0.07 at 1 day, or 0.10 at 5 and 22, would have counted as a loss against a single rival. The rule stays as it is for this data. A new one would be a choice made after seeing the result.
+- **The first text about the result was too kind to the transformer.** It said that most of the gap is one crash, and not that the gap survives without it. The checker agreed with every number and sent the words back.
+- A limit on the use of the account stopped a worker in the middle. `volforecast.sizes` writes its table only at the end, so a search that had done 42 of 45 fits had to start again.
+
+**Worth knowing next time.**
+
+- The container can restart when the session goes idle, even with work in the background. `many_assets` saves each file as it is ready and `--keep` goes on from there. `evaluate` and `sizes` do not.
+- A symbolic link to the data or the forecasts makes the two tests of `git check-ignore` fail. Copy the folder instead.
+
+**New dependency.** None.
+
+**Not verified.** Why the transformer forecast so little in the crash. Nobody trained a network on a single asset of the 50, so nothing here says what learning from many assets did for the networks.
+
+**Next.** V29, two ideas on Bitcoin, has its code checked and its runs going. The roadmap has nothing else that is ready, so it needs new items. Three candidates, none started:
+
+1. What a network does beyond the range it has learned from. The crash points there, and the linear network did not have the problem.
+2. A test with more power on 50 assets, chosen on simulated losses as noisy as the real ones and used on days that no run has seen.
+3. The page for exploring results, with the 50 assets in it. Now it only has Bitcoin.
+
+**Needs Alejandro.**
+
+1. Choose the next items of the roadmap, or say that the project is finished. Its question has an answer now, on Bitcoin and on 50 assets.
+2. Still open from 30 December: turn on the page in Settings, Pages, Source, "GitHub Actions".
+
 ## 2026-12-30: 50 assets load, their protocol is fixed, and the project has a front
 
 Third run, with four workers. This entry was written before any two models were compared on the 50 assets, and it goes into `main` with their protocol. The results come in an entry of their own. No decision file was pending.
