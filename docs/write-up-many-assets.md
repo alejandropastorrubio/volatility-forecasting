@@ -84,10 +84,13 @@ The protocol asks for a second run in which every model forgets what is older th
 
 | | 1 day | 5 days | 22 days |
 | --- | --- | --- | --- |
-| Gap to HAR on logarithms | +0.078 (0.107) | +0.074 (0.140) | +0.059 (0.130) |
-| Assets with a larger error than the best classic model | 50 of 50 | 49 of 50 | 50 of 50 |
+| The best classic model | HAR on logarithms | The same, pooled | The same, pooled |
+| Gap to it | +0.078 (0.107) | +0.075 (0.141) | +0.065 (0.101) |
+| Assets on which the transformer has the larger error | 50 of 50 | 49 of 50 | 50 of 50 |
 
-The transformer has the largest average error of the ten models at every horizon. From the main run to this one its error grows by 0.050, 0.042 and 0.042, and that of HAR on logarithms by 0.002, 0.004 and 0.020. So losing old data hurt the transformer more. No rule covers that comparison and it was not tested.
+The p-values are two-sided and not corrected. The transformer has the largest average error of the ten models at every horizon. Its lead over GARCH at 1 day is gone (+0.012, 0.659), and so is the clear one over the usual HAR on calm days. At 1 day it is also left out of the 90% model confidence set, the group of models that cannot be told from the best. At 5 and 22 days it is in, as it was at every horizon of the main run.
+
+From the main run to this one its error grows by 0.050, 0.042 and 0.042, and that of HAR on logarithms by 0.002, 0.004 and 0.020. So on average losing old data hurt the transformer more, mostly in futures. No rule covers that comparison and it was not tested.
 
 [Every table of the check](../results/volare/rolling/results.md).
 
