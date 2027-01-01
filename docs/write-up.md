@@ -36,7 +36,7 @@ Two of the classic models are there to be fair to that side:
 - **HAR on QLIKE.** The networks are trained on QLIKE, the loss that decides the comparison. The usual HAR is fitted by least squares. If a network beat only that one, the reason could be the loss and not the network.
 - **GARCH, scaled.** GARCH learns from daily returns. On these prices, realised variance is 21% higher on average than the squared daily return, so plain GARCH should forecast too low. It turned out not to, as the results explain.
 
-The networks read two numbers per day: the log of the variance, and the daily return divided by the square root of that variance. Their sizes and training settings were chosen on simulated prices and never changed for the real ones.
+The networks read two numbers per day: the log of the variance, and the daily return divided by the square root of that variance. Their sizes and training settings were chosen on simulated prices, and the main results use them unchanged. A section near the end tries other sizes.
 
 ## Method
 
@@ -132,10 +132,33 @@ The transformer was trained again without each of its two inputs, on the days an
 
 **The return adds nothing that can be seen here.** In shares, volatility tends to rise more after a fall than after a rise. A model that reads the sign of the return could use that. For Bitcoin, on these days, this transformer shows no gain from it. The return is divided by the square root of the day's variance, so it carries the direction of the move and not its size.
 
+## Two ideas after the first answer
+
+**This section is exploratory.** Both ideas came after the answer above was known, on the same days, and neither changes it. Nothing here is corrected for the number of tests.
+
+1. **A transformer of another size.** Nine sizes were compared on the first 1,000 days only, before the first day that judges anything. The winner has one layer and a width of 32, with 10,915 parameters. The size used in the main results, two layers and a width of 16, came last of the nine. The choice was close: the second size was behind by 0.002 in QLIKE.
+2. **The average of two forecasts,** that of the main transformer and that of HAR on logarithms, a regression that was not in the first comparison either.
+
+The table holds the QLIKE of each one minus that of HAR on logarithms, which had the lowest QLIKE of the six models in this run at 1 and 5 days. Above zero is worse. The p-value is in brackets.
+
+| | 1 day | 5 days | 22 days |
+| --- | --- | --- | --- |
+| Transformer, as in the main results | +0.047 (0.059) | +0.034 (0.069) | +0.024 (0.218) |
+| Transformer, size chosen on the first days | +0.029 (0.108) | +0.023 (0.124) | +0.013 (0.403) |
+| Average of the main transformer and HAR on logarithms | +0.009 (0.403) | +0.002 (0.741) | -0.002 (0.779) |
+
+- **The chosen size did a little better than the main one,** by 0.018 (0.033), 0.011 (0.094) and 0.011 (0.384). Only the first gap would pass a single test. On average it is still behind the regression.
+- **On QLIKE, averaging did not improve on the regression alone.** The average does better than the transformer, by 0.038 (0.014) at 1 day and 0.032 (0.013) at 5, and cannot be told from the regression.
+- **On squared error it looks better.** There the average is ahead of the regression at every horizon, by 0.1% (0.939), 2.6% (0.130) and 7.0% (0.049). A few extreme days dominate that measure, and it does not decide here. It is a reason to look again on other data, not a result.
+
+HAR on logarithms also beats the usual HAR, by 0.070 (0.002), 0.073 (0.002) and 0.060 (0.007) in QLIKE. It is fitted by least squares on logarithms. So fitting on QLIKE is not the only way to the gain that the first part of this page describes.
+
+[The tables](../results/bitcoin/exploratory/results.md), and [the nine sizes](../results/bitcoin/exploratory/sizes.csv).
+
 ## Limits
 
 - **One asset on one exchange.** Bitcoin trades day and night, without an opening or closing auction. A result here says nothing about shares or currencies. [The same race on 50 assets](write-up-many-assets.md) came later, with the same answer.
-- **One size of transformer, not tuned.** A larger one, or one tuned on part of the real prices, could do better. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
+- **One size of transformer, not tuned, in the main results.** The exploratory section compares nine sizes on the first 1,000 days, up to 28,003 parameters, and runs the best one. One trained on many assets at once has not been tried on Bitcoin. On 50 other assets it [could not be told apart from the best formula](write-up-many-assets.md) either.
 - **Two inputs.** All models see daily numbers only. A network that reads the intraday path directly is a different question.
 - **The measure is an estimate.** Realised variance from 5-minute returns is noisy and carries some noise of the trading itself. All models are judged by the same measure.
 - **The licence of the prices** is not fully clear, as [data sources](data-sources.md) explains, so the repository publishes no prices and no daily series.
@@ -165,6 +188,12 @@ uv run --group neural python -m volforecast.evaluate --data bitcoin --window exp
   --network-seeds 5 --baseline transformer --out results/bitcoin/ablations \
   --models transformer transformer-no-return transformer-no-variance
 uv run python -m volforecast.verdict results/bitcoin/ablations/pairs.csv --ablations
+
+# The two ideas after the first answer: about an hour
+uv run --group neural python -m volforecast.sizes --data bitcoin
+uv run --group neural python -m volforecast.evaluate --data bitcoin --window expanding \
+  --network-seeds 5 --baseline har-log --out results/bitcoin/exploratory \
+  --models har har-qlike har-log transformer transformer-tuned transformer+har-log
 
 # The figure and the pictures of the README, and the questions asked in hindsight
 uv run python -m volforecast.figures

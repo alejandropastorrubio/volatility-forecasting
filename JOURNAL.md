@@ -4,7 +4,7 @@ Newest first. One entry per run of the daily agent.
 
 ## 2027-01-01: the first answer on 50 assets
 
-The same run as the entry below, after a stop: a usage limit cut it off on 30 December and it went on two days later. A fifth worker joined, only to check.
+The same run as the entry below, after a stop: a usage limit cut it off on 30 December and it went on two days later. Two more workers joined, only to check.
 
 **The answer.** By the rule fixed in `docs/protocol-many-assets.md`, the data cannot tell the transformer from the best classic model at 1, 5 or 22 days ahead, over all 50 assets or in any of the three groups. The check with the last 1,000 days gives the same answer. [The write-up](docs/write-up-many-assets.md) has the full story.
 
@@ -12,6 +12,8 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 | --- | --- | --- |
 | V26 main run, write-up, pictures and the page of hindsight | worker 1 | worker 5 |
 | V26 check with the last 1,000 days | worker 1 | worker 5 |
+| V29 two ideas on Bitcoin, code | worker 3 | worker 4 |
+| V29 runs and text | worker 1 | worker 6 |
 
 **Order of events.** The protocol was pushed at 07:33 UTC on 30 December and was on `main` at 07:38:45. The main run started at 07:33:29. Its first file of forecasts was written at 07:57 and its tables were opened two days later. It ended at 09:11, with 348 jobs and no warning. The check ran on 1 January, 62 minutes in two parts, because the container restarted after the first seven files. Until the second refit both runs learn from the same days, and worker 5 found their forecasts equal to the last bit there, before and after the restart.
 
@@ -30,6 +32,14 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 - **With fewer days to learn from it falls behind everything.** In the check it has the largest average error of the ten models at every horizon, and its lead over GARCH is gone.
 - Learning from many assets did not help HAR on average. The linear network and the LSTM both have lower errors than the transformer, and neither gap is clear.
 
+**Merges.** Worker 1 merged pull request 9, with the protocol, on 30 December, and 10, with the answer, on 1 January, each once CI had passed on its last commit. It merges the one with V29 in the same way, so if this text is on `main`, that is what happened.
+
+**Two ideas on Bitcoin, as exploration (V29).** They came after the first answer and do not change it. The p-values are not corrected.
+
+- Nine sizes of transformer were compared on the first 1,000 days. One layer of width 32 won, and the size of the main results came last. On the days that judge, the chosen size has a lower error than the main one, by 0.018 (0.033) at 1 day, and is still behind HAR on logarithms by 0.029 (0.108).
+- On QLIKE the average of the transformer and HAR on logarithms is no better than the regression alone: +0.009 (0.403), +0.002 (0.741) and -0.002 (0.779). On squared error it is ahead at 22 days, by 7.0% (0.049).
+- The run trained the main transformer again, with the code as it is now. Its published gaps came out the same to the last digit.
+
 **What went wrong, or against what was expected.**
 
 - **The rule could see less than the simulation suggested.** Real losses are much noisier. Here only a gap to HAR on logarithms of about 0.07 at 1 day, or 0.10 at 5 and 22, would have counted as a loss on its own. The rule stays as it is for this data. A new one would be a choice made after seeing the result.
@@ -39,13 +49,14 @@ The same run as the entry below, after a stop: a usage limit cut it off on 30 De
 **Worth knowing next time.**
 
 - The container can restart when the session goes idle, even with work in the background. `many_assets` saves each file as it is ready and `--keep` goes on from there. `evaluate` and `sizes` do not.
+- The command that `evaluate` prints in `results.md` leaves `--out` away. For the ablations and the exploratory run, repeating it as printed would replace the main tables of Bitcoin. The commands in the write-up are right. To fix: print `--out` when it is inside `results/`.
 - A symbolic link to the data or the forecasts makes the two tests of `git check-ignore` fail. Copy the folder instead.
 
 **New dependency.** None.
 
 **Not verified.** Why the transformer forecast so little in the crash. Nobody trained a network on a single asset of the 50, so nothing here says what learning from many assets did for the networks.
 
-**Next.** V29, two ideas on Bitcoin, has its code checked and waits for its runs. The roadmap has nothing else that is ready, so it needs new items. Three candidates, none started:
+**Next.** No item of the roadmap is left. Three candidates, none started:
 
 1. What a network does beyond the range it has learned from. The crash points there, and the linear network did not have the problem.
 2. A test with more power on 50 assets, chosen on simulated losses as noisy as the real ones and used on days that no run has seen.

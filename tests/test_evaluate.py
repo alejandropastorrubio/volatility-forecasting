@@ -26,6 +26,7 @@ from volforecast.evaluate import (
     simulated_histories,
     to_markdown,
     turbulent_days,
+    with_averages,
 )
 from volforecast.losses import qlike
 from volforecast.mcs import model_confidence_set
@@ -316,7 +317,11 @@ def test_neural_models_run_in_the_walk_forward(name):
 def test_each_name_builds_its_own_network():
     """A swapped name would change the answer of the project without an error."""
     pytest.importorskip("torch", reason="needs the neural group")
-    built = {name: build_model(name).network.__name__ for name in NETWORKS}
+    networks = {name: build_model(name).network for name in NETWORKS}
+    tuned = networks.pop("transformer-tuned")
+    assert tuned.func.__name__ == "TransformerNetwork"
+    assert tuned.keywords == evaluate.TUNED_SIZE
+    built = {name: network.__name__ for name, network in networks.items()}
     assert built == {
         "linear": "LinearNetwork",
         "lstm": "LSTMNetwork",
@@ -363,7 +368,51 @@ def test_each_network_seed_has_its_own_builder():
     assert list(builders) == [("ewma", 0), ("lstm", 0), ("lstm", 1), ("lstm", 2)]
     assert isinstance(builders["ewma", 0](), CLASSIC_MODELS["ewma"])
     assert [builders["lstm", seed]().seed for seed in range(3)] == [0, 1, 2]
-    assert set(model_builders(MODELS, 1)) == {(name, 0) for name in MODELS}
+    # An average has nothing to build.
+    trained = set(MODELS) - {"transformer+har-log"}
+    assert set(model_builders(MODELS, 1)) == {(name, 0) for name in trained}
+
+
+def test_an_average_is_the_mean_of_its_two_parts_seed_by_seed():
+    dates = pd.bdate_range("2020-01-01", periods=4)
+    rng = np.random.default_rng(0)
+    keys = [("transformer", 0), ("transformer", 1), ("har-log", 0), ("har", 0)]
+    tables = [
+        pd.DataFrame(
+            {
+                "data": "simulated",
+                "window": "expanding",
+                "asset": asset,
+                "date": dates,
+                "horizon": horizon,
+                "model": model,
+                "seed": seed,
+                "warnings": 3,
+                "forecast": rng.uniform(1, 2, size=len(dates)),
+                "realised": np.arange(1.0, len(dates) + 1),
+            }
+        )
+        for asset in ("a", "b")
+        for horizon in (1, 5)
+        for model, seed in keys
+    ]
+    run = pd.concat(tables, ignore_index=True)
+    both = with_averages(run, ["har", "transformer+har-log", "transformer"])
+    pd.testing.assert_frame_equal(both.iloc[: len(run)], run)
+    assert set(both["model"]) - set(run["model"]) == {"transformer+har-log"}
+    by_key = both.set_index(["model", "seed", "asset", "horizon", "date"]).sort_index()
+    assert (by_key.loc["transformer+har-log", "warnings"] == 0).all()
+    forecasts = by_key["forecast"]
+    for seed in (0, 1):
+        mean = (forecasts["transformer", seed] + forecasts["har-log", 0]) / 2
+        pd.testing.assert_series_equal(forecasts["transformer+har-log", seed], mean)
+    pd.testing.assert_frame_equal(with_averages(run, ["har", "transformer"]), run)
+
+
+def test_an_average_asks_for_both_parts(capsys):
+    with pytest.raises(SystemExit):
+        main(["--models", "har", "har-log", "transformer+har-log"])
+    assert "add transformer and har-log to --models" in capsys.readouterr().err
 
 
 def test_neural_models_ask_for_pytorch(monkeypatch, capsys):
@@ -453,7 +502,8 @@ def test_a_model_added_after_the_first_answer_is_exploratory_on_bitcoin(results)
         renamed = results.replace({"model": {"good": name}}).assign(data=data)
         return f"**Exploratory: `{name}`.**" in to_markdown(renamed, "har", "command")
 
-    assert note("bitcoin", "har-log")
+    for name in ("har-log", "transformer-tuned", "transformer+har-log"):
+        assert note("bitcoin", name)
     assert not note("bitcoin", "har-qlike")
     assert not note("simulated", "har-log")
 
