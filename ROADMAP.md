@@ -159,6 +159,23 @@ Thought of at the same time as V32 to V34, so the same rule holds: tables of the
 - [ ] **V37. A transformer that reads the day.** Bitcoin only: the inputs are the returns inside each recent day and not one number for each day.
   Needs: V15c. Files: `src/volforecast/models/intraday.py`, `tests/test_intraday.py`, `src/volforecast/intraday_run.py`, `results/bitcoin/exploratory/intraday/`.
   Done when: its size and inputs are written down before it sees real prices, one refit takes minutes on a CPU, a leak test passes, and a table compares it with `har-log` and the daily transformer on the same days and seeds.
-- [ ] **V38. Downside and upside variance.** Check whether the VOLARE files hold them. If they do, give them to HAR on logarithms and to the transformer, so that both get the same new information.
+- [ ] **V38. Downside and upside variance, and the noise of each day.** The [VOLARE paper](https://arxiv.org/abs/2602.19732) lists semivariances (`rsp5`, `rsn5`) and quarticity (`rq5`), which tells how noisy a day's variance is. Check that the files hold them, then give them to HAR on logarithms and to the transformer, so that both get the same new information.
   Needs: V26 and the VOLARE login. Files: `src/volforecast/volare.py`, `src/volforecast/models/semivariance.py`, `tests/test_semivariance.py`, `results/volare/exploratory/semivariance/`, `docs/data-sources.md`.
-  Done when: a table compares both models with and without the two inputs, or `docs/data-sources.md` says the files do not hold them.
+  Done when: a table compares both models with and without the new inputs, or `docs/data-sources.md` says the files do not hold them.
+
+## From the literature
+
+What each paper says, and how much of it was read, is in [docs/literature.md](docs/literature.md). The rule of V32 to V38 holds here too: all exploratory.
+
+- [ ] **V39. A stronger HAR.** Our formulas are fitted once a year on 50 assets. [Audrino and Chassot](https://arxiv.org/abs/2406.08041) find that HAR is very sensitive to how often and on how many days it is fitted. Try daily fitting, windows of different lengths and weighted least squares, and choose on the first 1,000 days of each asset only.
+  Needs: V26. Files: `src/volforecast/models/har_schemes.py`, `tests/test_har_schemes.py`, `results/volare/exploratory/har-schemes/`.
+  Done when: the choice is recorded before the later days are scored, a leak test passes, and a table compares it with the HAR on logarithms and the transformer of the main run, saying that only the formula is refitted daily.
+- [ ] **V40. The market as an input.** [Zhang and others](https://arxiv.org/abs/2202.08962) find that a proxy for market volatility helps pooled networks. Add the mean variance of the other stocks on the same day, to the transformer and to HAR on logarithms.
+  Needs: V26. Files: `src/volforecast/models/market.py`, `tests/test_market.py`, `results/volare/exploratory/market/`.
+  Done when: a leak test passes for days and between assets, and a table compares both models with and without the input.
+- [ ] **V41. Average of the transformer and HAR on logarithms.** [Brini](https://arxiv.org/abs/2607.05291) finds that the equal average of a small pretrained model and HAR on logarithms matches the best single model on VOLARE. V29 tried the same average with our transformer on Bitcoin only.
+  Needs: V26. Files: `src/volforecast/average.py`, `tests/test_average.py`, `results/volare/exploratory/average/`.
+  Done when: a table compares the average with both on the days of the main run.
+- [ ] **V42. A pretrained model.** Needs Alejandro. Brini finds that Tiny Time Mixers beats HAR on logarithms by a narrow margin, while most pretrained models do not. It needs a new dependency and its weights from `huggingface.co`, which is blocked.
+  Needs: V26, and a yes to both. Files: `pyproject.toml`, `uv.lock`, `src/volforecast/models/pretrained.py`, `results/volare/exploratory/pretrained/`.
+  Done when: the licence of the weights is recorded, and a table compares it with HAR on logarithms and our transformer.
