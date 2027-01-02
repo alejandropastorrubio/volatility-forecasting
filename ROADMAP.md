@@ -131,3 +131,17 @@ One asset cannot answer the research question. These items follow the decisions 
 - [x] **V30. The page online.** A workflow that publishes `web/` on GitHub Pages. It is skipped until Alejandro sets the source of Pages to "GitHub Actions" in the repository settings.
   Needs: V28. Files: `.github/workflows/pages.yml`.
   Done when: the workflow is ready, and the journal asks Alejandro to set the source of Pages to "GitHub Actions" in the repository settings.
+
+## What the transformer has to learn
+
+Two ideas thought of after the answer on 50 assets, and after seeing that most of the gap comes from the crash of spring 2020. The test period has been seen, so everything here is exploratory: it goes in tables of its own, and neither first answer changes.
+
+- [ ] **V32. Correct the formula instead of replacing it.** The transformer learns only what HAR on logarithms misses: its forecast is the forecast of `har-log` times the exponential of the network's output. The output layer starts at zero, so training starts at `har-log`. The regression of each asset is fitted on the days its network trains on, also while the number of epochs is counted.
+  Needs: V26. Files: `src/volforecast/models/residual.py`, `tests/test_residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/residual/`.
+  Done when: an untrained network gives the forecasts of `har-log`, a leak test passes for days and between assets, and a table on the days, splits and seeds of the main run compares it with `har-log` and with the plain transformer, labelled as exploratory.
+- [ ] **V33. Inputs and outputs relative to the recent level.** In each window, the variance is divided by its mean over the last 22 days, and the network forecasts a multiple of that mean. This tries one suspected reason for the low forecasts of spring 2020, that the network does not go beyond levels it has seen.
+  Needs: V26. Files: `src/volforecast/models/relative.py`, `tests/test_relative.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/relative/`.
+  Done when: multiplying every variance in a window by a constant multiplies the forecast by it, a leak test passes, and a table like that of V32 shows it with all days and without 15 February to 30 April 2020.
+- [ ] **V34. Both together.** The correction of V32 on the relative inputs of V33.
+  Needs: V32 and V33. Files: `src/volforecast/models/residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/both/`, `docs/write-up-many-assets.md`.
+  Done when: one table compares the plain transformer, each idea alone, both and `har-log`, and the write-up reports it as exploratory, whatever it shows.
