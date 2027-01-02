@@ -131,3 +131,17 @@ One asset cannot answer the research question. These items follow the decisions 
 - [x] **V30. The page online.** A workflow that publishes `web/` on GitHub Pages. It is skipped until Alejandro sets the source of Pages to "GitHub Actions" in the repository settings.
   Needs: V28. Files: `.github/workflows/pages.yml`.
   Done when: the workflow is ready, and the journal asks Alejandro to set the source of Pages to "GitHub Actions" in the repository settings.
+
+## Three last items
+
+The answers are in. These three close the gaps that matter most, and then the project is finished: when they are ticked, add no more. They were thought of after the answer on 50 assets, on days that have been seen, so they are exploratory: tables of their own, and neither first answer changes. What V39 takes from other studies is in [docs/literature.md](docs/literature.md).
+
+- [ ] **V39. A stronger HAR.** Our formulas are fitted once a year on 50 assets. [Audrino and Chassot](https://arxiv.org/abs/2406.08041) find that HAR is very sensitive to how often and on how many days it is fitted. Try daily fitting, windows of different lengths and weighted least squares, and choose on the first 1,000 days of each asset only.
+  Needs: V26. Files: `src/volforecast/models/har_schemes.py`, `tests/test_har_schemes.py`, `results/volare/exploratory/har-schemes/`.
+  Done when: the choice is recorded before the later days are scored, a leak test passes, and a table compares it with the HAR on logarithms and the transformer of the main run, saying that only the formula is refitted daily.
+- [ ] **V32. Correct the formula instead of replacing it.** The transformer learns only what HAR on logarithms misses: its forecast is the forecast of `har-log` times the exponential of the network's output. The output layer starts at zero, so training starts at `har-log`. The regression of each asset is fitted on the days its network trains on, also while the number of epochs is counted.
+  Needs: V26. Files: `src/volforecast/models/residual.py`, `tests/test_residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/residual/`.
+  Done when: an untrained network gives the forecasts of `har-log`, a leak test passes for days and between assets, and a table on the days, splits and seeds of the main run compares it with `har-log` and with the plain transformer, labelled as exploratory.
+- [ ] **V36. Risk ranges.** Turn the forecasts of one day ahead into value-at-risk at 1% and 5%: the loss from open to close that should be exceeded that often. Every model gets the same way of doing it, from its past forecasts and returns only.
+  Needs: V26. Files: `src/volforecast/var.py`, `tests/test_var.py`, `results/volare/exploratory/var/`.
+  Done when: the tests of how often the loss is exceeded reject about 5% of the time on simulated prices with a correct model, a leak test passes, and a table gives each model's result.
