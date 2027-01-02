@@ -132,50 +132,16 @@ One asset cannot answer the research question. These items follow the decisions 
   Needs: V28. Files: `.github/workflows/pages.yml`.
   Done when: the workflow is ready, and the journal asks Alejandro to set the source of Pages to "GitHub Actions" in the repository settings.
 
-## What the transformer has to learn
+## Three last items
 
-Two ideas thought of after the answer on 50 assets, and after seeing that most of the gap comes from the crash of spring 2020. The test period has been seen, so everything here is exploratory: it goes in tables of its own, and neither first answer changes.
-
-- [ ] **V32. Correct the formula instead of replacing it.** The transformer learns only what HAR on logarithms misses: its forecast is the forecast of `har-log` times the exponential of the network's output. The output layer starts at zero, so training starts at `har-log`. The regression of each asset is fitted on the days its network trains on, also while the number of epochs is counted.
-  Needs: V26. Files: `src/volforecast/models/residual.py`, `tests/test_residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/residual/`.
-  Done when: an untrained network gives the forecasts of `har-log`, a leak test passes for days and between assets, and a table on the days, splits and seeds of the main run compares it with `har-log` and with the plain transformer, labelled as exploratory.
-- [ ] **V33. Inputs and outputs relative to the recent level.** In each window, the variance is divided by its mean over the last 22 days, and the network forecasts a multiple of that mean. This tries one suspected reason for the low forecasts of spring 2020, that the network does not go beyond levels it has seen.
-  Needs: V26. Files: `src/volforecast/models/relative.py`, `tests/test_relative.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/relative/`.
-  Done when: multiplying every variance in a window by a constant multiplies the forecast by it, a leak test passes, and a table like that of V32 shows it with all days and without 15 February to 30 April 2020.
-- [ ] **V34. Both together.** The correction of V32 on the relative inputs of V33.
-  Needs: V32 and V33. Files: `src/volforecast/models/residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/both/`, `docs/write-up-many-assets.md`.
-  Done when: one table compares the plain transformer, each idea alone, both and `har-log`, and the write-up reports it as exploratory, whatever it shows.
-
-## More questions, also exploratory
-
-Thought of at the same time as V32 to V34, so the same rule holds: tables of their own, and neither first answer changes. The daily forecasts are not in git, so an item that reads them has to make them again first.
-
-- [ ] **V35. When does each model win?** Compare the transformer and `har-log` on days that were calm or turbulent by what was known on the day, and in each group of assets. Then try one rule that chooses or averages the two, written down before it is run.
-  Needs: V26. Files: `docs/protocol-regimes.md`, `src/volforecast/regimes.py`, `tests/test_regimes.py`, `results/volare/exploratory/regimes/`.
-  Done when: the split and the rule use no data after the day of the forecast, a leak test passes, and a table compares the rule with each of the two models.
-- [ ] **V36. Risk ranges.** Turn the forecasts of one day ahead into value-at-risk at 1% and 5%: the loss from open to close that should be exceeded that often. Every model gets the same way of doing it, from its past forecasts and returns only.
-  Needs: V26. Files: `src/volforecast/var.py`, `tests/test_var.py`, `results/volare/exploratory/var/`.
-  Done when: the tests of how often the loss is exceeded reject about 5% of the time on simulated prices with a correct model, a leak test passes, and a table gives each model's result.
-- [ ] **V37. A transformer that reads the day.** Bitcoin only: the inputs are the returns inside each recent day and not one number for each day.
-  Needs: V15c. Files: `src/volforecast/models/intraday.py`, `tests/test_intraday.py`, `src/volforecast/intraday_run.py`, `results/bitcoin/exploratory/intraday/`.
-  Done when: its size and inputs are written down before it sees real prices, one refit takes minutes on a CPU, a leak test passes, and a table compares it with `har-log` and the daily transformer on the same days and seeds.
-- [ ] **V38. Downside and upside variance, and the noise of each day.** The [VOLARE paper](https://arxiv.org/abs/2602.19732) lists semivariances (`rsp5`, `rsn5`) and quarticity (`rq5`), which tells how noisy a day's variance is. Check that the files hold them, then give them to HAR on logarithms and to the transformer, so that both get the same new information.
-  Needs: V26 and the VOLARE login. Files: `src/volforecast/volare.py`, `src/volforecast/models/semivariance.py`, `tests/test_semivariance.py`, `results/volare/exploratory/semivariance/`, `docs/data-sources.md`.
-  Done when: a table compares both models with and without the new inputs, or `docs/data-sources.md` says the files do not hold them.
-
-## From the literature
-
-What each paper says, and how much of it was read, is in [docs/literature.md](docs/literature.md). The rule of V32 to V38 holds here too: all exploratory.
+The answers are in. These three close the gaps that matter most, and then the project is finished: when they are ticked, add no more. They were thought of after the answer on 50 assets, on days that have been seen, so they are exploratory: tables of their own, and neither first answer changes. What V39 takes from other studies is in [docs/literature.md](docs/literature.md).
 
 - [ ] **V39. A stronger HAR.** Our formulas are fitted once a year on 50 assets. [Audrino and Chassot](https://arxiv.org/abs/2406.08041) find that HAR is very sensitive to how often and on how many days it is fitted. Try daily fitting, windows of different lengths and weighted least squares, and choose on the first 1,000 days of each asset only.
   Needs: V26. Files: `src/volforecast/models/har_schemes.py`, `tests/test_har_schemes.py`, `results/volare/exploratory/har-schemes/`.
   Done when: the choice is recorded before the later days are scored, a leak test passes, and a table compares it with the HAR on logarithms and the transformer of the main run, saying that only the formula is refitted daily.
-- [ ] **V40. The market as an input.** [Zhang and others](https://arxiv.org/abs/2202.08962) find that a proxy for market volatility helps pooled networks. Add the mean variance of the other stocks on the same day, to the transformer and to HAR on logarithms.
-  Needs: V26. Files: `src/volforecast/models/market.py`, `tests/test_market.py`, `results/volare/exploratory/market/`.
-  Done when: a leak test passes for days and between assets, and a table compares both models with and without the input.
-- [ ] **V41. Average of the transformer and HAR on logarithms.** [Brini](https://arxiv.org/abs/2607.05291) finds that the equal average of a small pretrained model and HAR on logarithms matches the best single model on VOLARE. V29 tried the same average with our transformer on Bitcoin only.
-  Needs: V26. Files: `src/volforecast/average.py`, `tests/test_average.py`, `results/volare/exploratory/average/`.
-  Done when: a table compares the average with both on the days of the main run.
-- [ ] **V42. A pretrained model.** Needs Alejandro. Brini finds that Tiny Time Mixers beats HAR on logarithms by a narrow margin, while most pretrained models do not. It needs a new dependency and its weights from `huggingface.co`, which is blocked.
-  Needs: V26, and a yes to both. Files: `pyproject.toml`, `uv.lock`, `src/volforecast/models/pretrained.py`, `results/volare/exploratory/pretrained/`.
-  Done when: the licence of the weights is recorded, and a table compares it with HAR on logarithms and our transformer.
+- [ ] **V32. Correct the formula instead of replacing it.** The transformer learns only what HAR on logarithms misses: its forecast is the forecast of `har-log` times the exponential of the network's output. The output layer starts at zero, so training starts at `har-log`. The regression of each asset is fitted on the days its network trains on, also while the number of epochs is counted.
+  Needs: V26. Files: `src/volforecast/models/residual.py`, `tests/test_residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/residual/`.
+  Done when: an untrained network gives the forecasts of `har-log`, a leak test passes for days and between assets, and a table on the days, splits and seeds of the main run compares it with `har-log` and with the plain transformer, labelled as exploratory.
+- [ ] **V36. Risk ranges.** Turn the forecasts of one day ahead into value-at-risk at 1% and 5%: the loss from open to close that should be exceeded that often. Every model gets the same way of doing it, from its past forecasts and returns only.
+  Needs: V26. Files: `src/volforecast/var.py`, `tests/test_var.py`, `results/volare/exploratory/var/`.
+  Done when: the tests of how often the loss is exceeded reject about 5% of the time on simulated prices with a correct model, a leak test passes, and a table gives each model's result.
