@@ -145,3 +145,20 @@ Two ideas thought of after the answer on 50 assets, and after seeing that most o
 - [ ] **V34. Both together.** The correction of V32 on the relative inputs of V33.
   Needs: V32 and V33. Files: `src/volforecast/models/residual.py`, `src/volforecast/many_assets.py`, `results/volare/exploratory/both/`, `docs/write-up-many-assets.md`.
   Done when: one table compares the plain transformer, each idea alone, both and `har-log`, and the write-up reports it as exploratory, whatever it shows.
+
+## More questions, also exploratory
+
+Thought of at the same time as V32 to V34, so the same rule holds: tables of their own, and neither first answer changes. The daily forecasts are not in git, so an item that reads them has to make them again first.
+
+- [ ] **V35. When does each model win?** Compare the transformer and `har-log` on days that were calm or turbulent by what was known on the day, and in each group of assets. Then try one rule that chooses or averages the two, written down before it is run.
+  Needs: V26. Files: `docs/protocol-regimes.md`, `src/volforecast/regimes.py`, `tests/test_regimes.py`, `results/volare/exploratory/regimes/`.
+  Done when: the split and the rule use no data after the day of the forecast, a leak test passes, and a table compares the rule with each of the two models.
+- [ ] **V36. Risk ranges.** Turn the forecasts of one day ahead into value-at-risk at 1% and 5%: the loss from open to close that should be exceeded that often. Every model gets the same way of doing it, from its past forecasts and returns only.
+  Needs: V26. Files: `src/volforecast/var.py`, `tests/test_var.py`, `results/volare/exploratory/var/`.
+  Done when: the tests of how often the loss is exceeded reject about 5% of the time on simulated prices with a correct model, a leak test passes, and a table gives each model's result.
+- [ ] **V37. A transformer that reads the day.** Bitcoin only: the inputs are the returns inside each recent day and not one number for each day.
+  Needs: V15c. Files: `src/volforecast/models/intraday.py`, `tests/test_intraday.py`, `src/volforecast/intraday_run.py`, `results/bitcoin/exploratory/intraday/`.
+  Done when: its size and inputs are written down before it sees real prices, one refit takes minutes on a CPU, a leak test passes, and a table compares it with `har-log` and the daily transformer on the same days and seeds.
+- [ ] **V38. Downside and upside variance.** Check whether the VOLARE files hold them. If they do, give them to HAR on logarithms and to the transformer, so that both get the same new information.
+  Needs: V26 and the VOLARE login. Files: `src/volforecast/volare.py`, `src/volforecast/models/semivariance.py`, `tests/test_semivariance.py`, `results/volare/exploratory/semivariance/`, `docs/data-sources.md`.
+  Done when: a table compares both models with and without the two inputs, or `docs/data-sources.md` says the files do not hold them.
